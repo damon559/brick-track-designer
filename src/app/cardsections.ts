@@ -1,7 +1,7 @@
 // Which sections a route's card shows, in what order, and what each says when it is shut. A section whose whole feature can't apply to
 // the route (guard rails and a third rail on a monorail, end connectors and buffer stops likewise) isn't shown at all; a feature that
 // is off is one line (its title and switch), its options coming only once it's on. Pure: main.ts draws what this says.
-import { type Design, isMono, RAIL_DEFAULTS, routeGaugeStuds, type DRoute } from './design';
+import { type Design, isToy, isTrain, SYSTEM_WORD, systemOf, RAIL_DEFAULTS, routeGaugeStuds, type DRoute } from './design';
 import { cutsSummary } from './routecuts';
 import { hasPartOwn, inForce, liveOwn, partGroups, resolveOptions } from './overrides';
 import { BED_KEYS, MORE_KEYS, type RouteKey } from './routeown';
@@ -62,11 +62,12 @@ export function moreSummary(d: Design, r: DRoute, g: keyof typeof MORE_KEYS): st
 const joined = (...parts: string[]) => parts.filter(Boolean).join(' · ');
 /** The sections of a route's card, in their fixed order. */
 export function cardSections(d: Design, r: DRoute, ctx: CardContext): CardSection[] {
-  const mono = isMono(r), out: CardSection[] = [
+  const mono = !isTrain(r), out: CardSection[] = [
     { id: 'shape', title: 'Shape', summary: `${r.segs.length} piece${r.segs.length === 1 ? '' : 's'}` },
-    { id: 'place', title: 'Place', summary: `${r.x}, ${r.y} · ${r.heading}°${mono ? ' · monorail' : ''}${!mono && r.gaugeStuds !== undefined && r.gaugeStuds !== d.gaugeStuds ? ` · gauge ${r.gaugeStuds}` : ''}` },
+    { id: 'place', title: 'Place', summary: `${r.x}, ${r.y} · ${r.heading}°${mono ? ` · ${SYSTEM_WORD[systemOf(r)]}` : ''}${!mono && r.gaugeStuds !== undefined && r.gaugeStuds !== d.gaugeStuds ? ` · gauge ${r.gaugeStuds}` : ''}` },
   ];
   const h = r.monoHeight, he = r.monoHeightEnd;
+  if (isToy(r)) { out.push({ id: 'ends', title: 'Ends', summary: `${r.toyStart ?? 'socket'} at the start, ${r.toyEnd ?? 'peg'} at the end` }); return out; }
   out.push({ id: 'height', title: mono ? 'Height' : 'Height and grade', summary: joined(h === undefined && he === undefined ? 'on the baseplate' : he !== undefined ? `${h ?? 0} to ${he} plates` : `${h} plates`, mono ? '' : moreSummary(d, r, 'raised')) });
   if (!mono) out.push({ id: 'ends', title: 'Ends', summary: joined(endsSummary(r), moreSummary(d, r, 'buffer')) });
   if (!mono) {

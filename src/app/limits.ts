@@ -1,7 +1,7 @@
 // The ranges of the numbers typed into the route cards, the Tables panel and the Trackwork panel (the settings'
 // are with them, settings.ts): each field shows its range and takes nothing outside it, and a design opened from a
 // file is held to the same (a straight a million studs long, typed or in a file, was a build that never ended).
-import type { Design } from './design';
+import { type Design, isMono, isToy, type TrackSystem } from './design';
 import { clampOwn } from './routeown';
 
 /** [least, most, default] */
@@ -13,6 +13,8 @@ export const LIMITS = {
   radius: [12, 1000, 40],
   /** a monorail curve's radius, studs (LEGO's points and short curve are R22; printed monorail curves go down to R4) */
   monoRadius: [4, 1000, 28],
+  /** a wooden or plastic curve's radius, studs (8 studs: 64 mm; the usual wooden ones are 110 and 202 mm) */
+  toyRadius: [4, 1000, 25.25],
   /** a curve's angle, degrees, + left (a whole turn at most a piece: a helix is curve after curve) */
   angle: [-360, 360, 22.5],
   /** a route's start, studs from the plan's middle (10000: 80 m) */
@@ -44,7 +46,7 @@ export const LIMITS = {
 } as const satisfies Record<string, Range>;
 
 /** A route's curve radius range, studs: a monorail beam's curves go down to R4, a train's to R12, typed in (dragged, R24 and up: TRAIN_DRAG_MIN). */
-export const radiusRange = (r: { system?: 'train' | 'monorail' }): Range => (r.system === 'monorail' ? LIMITS.monoRadius : LIMITS.radius);
+export const radiusRange = (r: { system?: TrackSystem }): Range => (isMono(r) ? LIMITS.monoRadius : isToy(r) ? LIMITS.toyRadius : LIMITS.radius);
 /** (studs) The least radius a train curve's handle drags to: the usual radii are 24 + 8k; a smaller one (the reference's R19 connector) is typed in. */
 export const TRAIN_DRAG_MIN = 24;
 export const clamp = (v: number, r: Range) => Math.min(r[1], Math.max(r[0], v));

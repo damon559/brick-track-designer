@@ -8,7 +8,7 @@
 // From the joints: the tracks joined to a track, directly or through others (what a move takes along), and what a
 // reshaped track carries (what's joined to it past where it changes goes with that place, rigidly, so the joint stays
 // closed; where that can't be, a loop, the joint that opens is said).
-import { type Design, type DRoute, type DSeg, isMono } from './design';
+import { type Design, type DRoute, type DSeg, systemOf } from './design';
 import { follow, type Pose, reversed } from './planner';
 import { gaugeMeet } from './routeedits';
 import { APART_MAX } from './cutpaths';
@@ -75,7 +75,7 @@ function where(b: Placed, p: [number, number], lat: number): { s: number; headin
 function meetsAt(d: Design, ra: DRoute, e: Pose, rb: DRoute, L: number): { s: number; bEnd?: End; at: [number, number] } | undefined {
   // (too far from rb's start to be on it at all: not walked along)
   const dx = e.x - rb.x, dy = e.y - rb.y;
-  if (dx * dx + dy * dy > (L + 8) * (L + 8) || isMono(ra) !== isMono(rb)) return undefined;
+  if (dx * dx + dy * dy > (L + 8) * (L + 8) || systemOf(ra) !== systemOf(rb)) return undefined;
   // (dual-gauge track and its narrow gauge alone: the narrow gauge's middle is beside the dual-gauge track's)
   const m = ra.dualGauge || rb.dualGauge ? gaugeMeet(d, ra, rb) : undefined, offA = m?.dual === 'a' ? m.off : 0, lat = m?.dual === 'b' ? m.off : 0;
   const h = rad(e.heading), w = where(rb, [e.x + offA * Math.cos(h), e.y + offA * Math.sin(h)], lat);

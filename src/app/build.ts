@@ -46,13 +46,15 @@ import { cutOnKerfs, cutOnPaths, type HandPath, type HandPathDone, type KerfCut,
 import { findStuds, wholeStuds, studsLeft, type Stud } from '../geom/studs';
 import { dualEndMismatches } from './routeedits';
 import { dualBranches } from './dualbranch';
-import { AXLE_LADDER, bankRolls, couponText, type Design, OPTION_DEFAULTS, type PieceOptions, type Trackwork, bufferEnds, isMono, routeGaugeStuds, toRoutes, upgradeDesign } from './design';
+import { AXLE_LADDER, bankRolls, couponText, type Design, OPTION_DEFAULTS, type PieceOptions, type Trackwork, bufferEnds, isMono, isToy, isTrain, routeGaugeStuds, toRoutes, upgradeDesign } from './design';
 import { labelCut, labelCutAt, labelLines, type LabelPlace } from '../geom/labels';
 import type { LabelItem } from './labelitems';
 import { pegEnds, squareWarnings } from './connectors';
 import { studsOffMm } from './studsoff';
 import { joints as designJoints } from './connections';
 import { buildMonorail, clearMonoCache } from './monobuild';
+import { buildToy, toyRoute } from './toybuild';
+import type { ToySystem } from '../geom/toytrack';
 import { tableAt, tableOf, tableOutline, type Table } from './tables';
 import { buildScope, clearSolids, jobScope, SolidCache } from './solidcache';
 import { carriedOn } from './carryon';
@@ -463,8 +465,8 @@ export function unbuildable(design: Design): string | undefined {
   // (a table that's no shape at all: reading its outline failed the build outright)
   const noTable = (design.tables ?? []).findIndex((t) => !tableOf(t));
   if (noTable >= 0) return `table ${noTable + 1}${design.tables![noTable]?.name ? ` (${design.tables![noTable].name})` : ''} isn't a rectangle, a ring section or an outline: delete it and draw it again`;
-  const rts = toRoutes(design), idx = design.routes.map((r, i) => i).filter((i) => !isMono(design.routes[i]) && rts[i]?.segments.length);
-  const total = idx.reduce((t, i) => t + routeLength(rts[i]), 0) / 8;
+  const rts = toRoutes(design), idx = design.routes.map((r, i) => i).filter((i) => isTrain(design.routes[i]) && rts[i]?.segments.length);
+  const total = design.routes.reduce((t, r, i) => t + (isMono(r) || !rts[i] ? 0 : routeLength(rts[i])), 0) / 8;
   if (total > MAX_TRACK_STUDS) return `${Math.round(total)} studs of track is more than can be built (${MAX_TRACK_STUDS} at most): check the lengths typed in`;
   // (every route's centre line every 8 mm, by where it is, in 4 mm squares: two samples in one place heading the same
   // way (or back along it) at the same height are one track on another)
@@ -648,14 +650,15 @@ function buildAll0(w: Wasm, design: Design, report: (what: string, frac: number)
   const r = buildWhole(w, st.design, report, early && ((ov) => early(back(ov))), opts);
   return { ...r, overlay: back(r.overlay) };
 }
-function buildWhole(w: Wasm, design: Design, report: (what: string, frac: number) => void, early: ((overlay: unknown) => void) | undefined, opts: BuildOpts) {
+function buildWhole(w: Wasm, design: Design, report: (what: string, frac: number) => void, early: ((overlay: unknown) => void) | undefined, opts: BuildOpts): ReturnType<typeof buildTrain> {
   { const why = unbuildable(design); if (why) throw new Error(why); }
   if (design.kit?.length) return buildKit(w, design, report, early, opts);
   // (a kit coupon's number is on its parts: kept apart from the same parts without it)
   settingsKey = keyOfSettings(design, opts);
+  if (design.routes.some((r) => isToy(r) && r.segs.length > 0)) return withToy(w, design, report, early, opts);
   if (!design.routes.some((r) => isMono(r) && r.segs.length > 0)) return trainBuild(w, design, report, early, opts);
   const t0 = performance.now();
-  const trainD: Design = { ...design, routes: design.routes.filter((r) => !isMono(r)) };
+  const trainD: Design = { ...design, routes: design.routes.filter((r) => isTrain(r)) };
   const hasTrain = trainD.routes.some((r) => r.segs.length > 0);
   const monoRoutes = toRoutes({ ...design, routes: design.routes.filter((r) => isMono(r) && r.segs.length > 0) });
   const o = { ...OPTION_DEFAULTS, ...design.options };
@@ -686,6 +689,25 @@ function buildWhole(w: Wasm, design: Design, report: (what: string, frac: number
     switches: (ti?.switches ?? 0) + mr.splits.length, pieces: pieces.length, turned: ti?.turned ?? 0, warnings: [...(ti?.warnings ?? []), ...mr.warnings],
   };
   return { overlay, pieces, info };
+}
+
+/** A design with wooden or plastic track in it: the LEGO part of it built as ever, the rest (toybuild.ts) beside it. */
+function withToy(w: Wasm, design: Design, report: (what: string, frac: number) => void, early: ((overlay: unknown) => void) | undefined, opts: BuildOpts): ReturnType<typeof buildTrain> {
+  const t0 = performance.now(), lego: Design = { ...design, routes: design.routes.filter((r) => !isToy(r)) }, hasLego = lego.routes.some((r) => r.segs.length > 0);
+  const of = (system: ToySystem) => { const rs = design.routes.filter((r) => r.system === system), rts = toRoutes({ ...design, routes: rs }); return rs.map((r, i) => toyRoute(r, rts[i])); };
+  if (opts.plan && !hasLego) throw PLANNED;
+  const share = hasLego ? 0.8 : 0, tr = hasLego ? buildWhole(w, lego, (what, f) => report(what, f * share), early, opts) : undefined;
+  const overlay: Overlay = tr?.overlay ?? { grooves: [], checkRails: [], crossings: [], splits: [], grips: [], items: [], issues: [] };
+  if (!tr) { early?.(overlay); if (opts.planOnly) throw PLAN_ONLY; }
+  // (track up in the air isn't in the way)
+  const low = lego.routes.filter((r) => r.segs.length && !((r.monoHeight ?? 0) > 0) && !(isMono(r) && (design.options?.monoSupportStuds ?? 0) > 0));
+  const toy = buildToy(w, { wood: of('wood'), plastic: of('plastic') }, design.options ?? {}, toRoutes({ ...design, routes: low }), (what) => report(what, share + (1 - share) * 0.5));
+  overlay.issues.push(...toy.issues);
+  const pieces = uniqueNames([...(tr?.pieces ?? []), ...toy.pieces]), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (const p of pieces) for (let i = 0; i < p.positions.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p.positions[i + k]); mx[k] = Math.max(mx[k], p.positions[i + k]); }
+  const ti = tr?.info;
+  return { overlay, pieces, info: { ms: performance.now() - t0, volume: (ti?.volume ?? 0) + toy.volume, size: pieces.length ? [0, 1, 2].map((k) => mx[k] - mn[k]) : [0, 0, 0],
+    crossings: ti?.crossings ?? 0, checkRails: ti?.checkRails ?? 0, splits: ti?.splits ?? 0, switches: ti?.switches ?? 0, pieces: pieces.length, turned: ti?.turned ?? 0, warnings: [...(ti?.warnings ?? []), ...toy.warnings] } };
 }
 
 /** The build's settings key (settingsKey): every option, the gauge, a kit coupon's number. */
@@ -777,7 +799,7 @@ export function gradeOf(r: Design['routes'][number]): number {
  * steeper than the standard 2.5% (1 plate a 16-stud straight) is a warning.
  */
 function graded(w: Wasm, design: Design, res: Omit<ReturnType<typeof buildLevel>, 'met'>): Omit<ReturnType<typeof buildLevel>, 'met'> {
-  const raised = design.routes.filter((r) => !isMono(r) && r.segs.length && ((r.monoHeight ?? 0) > 0 || (r.monoHeightEnd ?? 0) > 0));
+  const raised = design.routes.filter((r) => isTrain(r) && r.segs.length && ((r.monoHeight ?? 0) > 0 || (r.monoHeightEnd ?? 0) > 0));
   if (!raised.length) return res;
   const rts = raised.map((r) => ({ r, rt: toRoutes({ ...design, routes: [r] })[0] })).filter((x) => x.rt);
   const warnings = [...res.info.warnings];
@@ -788,7 +810,7 @@ function graded(w: Wasm, design: Design, res: Omit<ReturnType<typeof buildLevel>
   }
   if (res.info.crossings > 0) warnings.push('track on a grade is still built as if level where it crosses or meets other track: a crossing over other track at another height isn\'t built as a bridge yet')
   // (the track that lies on the baseplate)
-  const ground = design.routes.filter((r) => !isMono(r) && r.segs.length && !raised.includes(r)).map((r) => toRoutes({ ...design, routes: [r] })[0]).filter(Boolean);
+  const ground = design.routes.filter((r) => isTrain(r) && r.segs.length && !raised.includes(r)).map((r) => toRoutes({ ...design, routes: [r] })[0]).filter(Boolean);
   // (each piece: lifted to its height at its middle, and tilted along its track there; printed level, as built. One that
   // track on the baseplate is nearest to stays there: within 40 mm of raised track it went up with it)
   const hAt = (q: [number, number]) => {
@@ -827,7 +849,7 @@ function graded(w: Wasm, design: Design, res: Omit<ReturnType<typeof buildLevel>
   // (where the baseplate is, as heights go: under the ballast of the track that lies on it, or climbs from it, whose own
   // height is 0 at its sleepers. Taken as 0, the supports of a grade on ballast were a ballast's height short, and stood
   // that far over the baseplate. With no track on it, a Height is from the baseplate itself)
-  const lies = (r: Design['routes'][number]) => !isMono(r) && r.segs.length > 0 && Math.min(r.monoHeight ?? 0, r.monoHeightEnd ?? r.monoHeight ?? 0) <= 0;
+  const lies = (r: Design['routes'][number]) => isTrain(r) && r.segs.length > 0 && Math.min(r.monoHeight ?? 0, r.monoHeightEnd ?? r.monoHeight ?? 0) <= 0;
   const plateZ = design.routes.some(lies) ? -ballastH : 0;
   // (from the baseplate up, what stands under track at a height is that less this)
   const underH = ballastH + plateZ;
@@ -1303,7 +1325,7 @@ function buildLevel(w: Wasm, design: Design, report: (what: string, frac: number
   const [a, b] = runs as ReturnType<typeof buildOne>[];
   const isBase = (p: Piece) => p.color === TRACK_COLOR;
   // (with rails or sleepers laid by hand, whose room is cut in the seat too, none of it's filled in)
-  const seats = seatsOwn(w, o, design.gaugeStuds, design.expert?.free?.length ? [] : toRoutes(a.met).filter((rt, i) => rt.segments.length > 0 && !isMono(a.met.routes[i])), trackKept.joints, a.pieces, b.pieces.filter(isBase));
+  const seats = seatsOwn(w, o, design.gaugeStuds, design.expert?.free?.length ? [] : toRoutes(a.met).filter((rt, i) => rt.segments.length > 0 && isTrain(a.met.routes[i])), trackKept.joints, a.pieces, b.pieces.filter(isBase));
   const pieces = [...a.pieces.map((p) => (isBase(p) ? { ...p, name: `${p.name}-track` } : p)), ...seats.pieces.map((p) => ({ ...p, name: `${p.name}-ballast` }))];
   const warnings = [...new Set([...a.info.warnings.filter((wn) => !/^layered points need ballast/.test(wn)), ...b.info.warnings,
     ...(o.pointsModule === 'layers' ? ['the track and ballast printed apart: the points built into the track, going in from below (not layered)'] : [])])];
@@ -1557,7 +1579,7 @@ function movedDesign(design: Design, routes: Route[], moves: (Move | undefined)[
   routes.forEach((rt, i) => { const mv = moves[i]; if (mv) byId.set(rt.id.replace(/([:~]\d+)+$/, ''), mv); });
   if (!byId.size) return design;
   return { ...design, routes: design.routes.map((r, i) => {
-    const mv = isMono(r) ? undefined : byId.get(r.name || String(i));
+    const mv = !isTrain(r) ? undefined : byId.get(r.name || String(i));
     if (!mv) return r;
     const p = movePose(mv, [r.x * STUD, r.y * STUD, r.heading]);
     return { ...r, x: p[0] / STUD, y: p[1] / STUD, heading: p[2] };
@@ -3926,7 +3948,7 @@ function buildOne(w: Wasm, design0: Design, report: (what: string, frac: number)
     track.c.railOffset, overlay.cutting!.no, (design.expert?.cutPaths ?? []).map((p) => gridPath([gridPose[0] / 8, gridPose[1] / 8, gridPose[2]], p.pts))) : [];
   const cutPaths = overlay.cutting && designPaths(slipPaths.length ? { ...design, expert: { ...design.expert, cutPaths: [...(design.expert?.cutPaths ?? []), ...slipPaths] } } : design, gridPose, routes, track.c.railOffset, overlay.cutting.no, !!o.pathSquare, new Set(slipPaths.filter((q) => q.slip).map((q) => q.id)));
   if (cutPaths && !inLengths) bedWarnings.add('the cut paths are made only with Long track cut into: Track pieces');
-  const jointRoutes = jointOn ? toRoutes(design).filter((rt, i) => rt.segments.length > 0 && !isMono(design.routes[i])) : [];
+  const jointRoutes = jointOn ? toRoutes(design).filter((rt, i) => rt.segments.length > 0 && isTrain(design.routes[i])) : [];
   const jointHalves = jointRoutes.map((rt) => cut.bandHalf0 + ((rt.gauge ?? track.c.trackGauge) - track.c.trackGauge) / 2);
   const jointCutList = jointOn ? (() => {
     const drs = jointRoutes;

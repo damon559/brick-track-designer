@@ -3,7 +3,7 @@
 // of its rails' ends at a cut (square or a tongue). The frogs' own edits (flangeway width, open frog, which rail runs
 // through) are kept with the other trackwork edits (Design.trackwork.groove, by place). Pure: no geometry built.
 // Places are studs along the track from its start; "left" and "right" facing from its start.
-import type { DRoute } from './design';
+import { type DRoute, isTrain, systemOf, SYSTEM_WORD } from './design';
 import { cutLength } from './routecuts';
 import type { RouteHand } from '../route/route';
 
@@ -267,7 +267,7 @@ export function railWarnings(d: { routes: DRoute[] }): string[] {
     const e = r.railEdits;
     if (!e) return;
     const name = r.name || `route ${i + 1}`;
-    if (r.system === 'monorail') { out.push(`${name}'s rails edited by hand aren't made: it's monorail`); return; }
+    if (!isTrain(r)) { out.push(`${name}'s rails edited by hand aren't made: it's ${SYSTEM_WORD[systemOf(r)]}`); return; }
     const why = railProblem(r, e);
     if (why) out.push(`${name}'s rails edited by hand: ${why.charAt(0).toLowerCase()}${why.slice(1)}`);
     for (const g of e.gaps ?? []) {

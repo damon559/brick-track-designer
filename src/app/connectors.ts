@@ -10,7 +10,7 @@
 // (studs along), carried with the cut. The build matches them by where they are (pegEnds), as the buffer stops.
 // Pure: no canvas, nothing built.
 import type { Design, DRoute, PieceOptions } from './design';
-import { isMono, toRoutes } from './design';
+import { isTrain, toRoutes } from './design';
 import type { Joint } from './connections';
 import { cutSegs } from './splitmerge';
 import { follow } from './planner';
@@ -96,7 +96,7 @@ export function pegEnds(d: Design): { at: [number, number]; peg: boolean; square
   rts.forEach((rt, i0) => {
     i = i0;
     const r = d.routes[i];
-    if (!rt.segments.length || isMono(r)) return;
+    if (!rt.segments.length || !isTrain(r)) return;
     end = 'start'; if (isKind(r.startEnd)) one([rt.start[0], rt.start[1]], r.startEnd);
     end = 'end'; if (isKind(r.endEnd)) { const p = routePose(rt, routeLength(rt)); one([p[0], p[1]], r.endEnd); }
     end = undefined;
@@ -126,7 +126,7 @@ export interface Conn { route: number; end?: End; at?: number; auto?: boolean; x
 export function connectorsOf(d: Design, js: readonly Joint[], appJoints: readonly (readonly number[])[] = []): Conn[] {
   const out: Conn[] = [];
   d.routes.forEach((r, i) => {
-    if (isMono(r) || !r.segs.length) return;
+    if (!isTrain(r) || !r.segs.length) return;
     const L = cutLength(r);
     for (const end of ['start', 'end'] as const) {
       const mine = js.filter((j) => (j.a === i && j.aEnd === end) || (j.b === i && j.bEnd === end));
@@ -298,7 +298,7 @@ export function squareWarnings(d: Design, js: readonly Joint[]): string[] {
   const out: string[] = [];
   let rts: Route[] | undefined;
   d.routes.forEach((r, i) => {
-    if (isMono(r)) return;
+    if (!isTrain(r)) return;
     const asked: Pick<Conn, 'route' | 'end' | 'at'>[] = [
       ...(['start', 'end'] as const).filter((e) => endKindOf(r, e) === 'square').map((end) => ({ route: i, end })),
       ...(r.cutJoints ?? []).filter((q) => q.kind === 'square').map((q) => ({ route: i, at: q.at })),

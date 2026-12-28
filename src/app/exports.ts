@@ -138,6 +138,10 @@ export function plainKind(kind: string): string {
     [/-ballast$/, 'Ballast (printed apart from its track)'],
     [/-track$/, 'Track (seated in its ballast)'],
     [/^monorail/, 'Monorail track'],
+    [/^wood-junction$/, 'Wooden-railway switch or crossing'],
+    [/^wood-track$/, 'Wooden-railway track'],
+    [/^plastic-junction$/, 'Plastic train set switch or crossing'],
+    [/^plastic-track$/, 'Plastic train set track'],
     [/-base$|^track$|^switch$|^crossing$/, 'Track'],
   ];
   return rules.find(([re]) => re.test(kind))?.[1] ?? kind;

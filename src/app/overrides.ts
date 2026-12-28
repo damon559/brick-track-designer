@@ -3,7 +3,7 @@
 // part (they meet in points or a crossing, or their beds lie side by side) take one set of part settings, the first of
 // them with its own winning, said by name; tracks that come out the same are built together (build.ts buildGroups).
 // Pure: the build and the route card both go by it.
-import { type Design, type DRoute, isMono, OPTION_DEFAULTS, type PieceOptions, routeGaugeStuds, toRoutes } from './design';
+import { type Design, type DRoute, isMono, isTrain, OPTION_DEFAULTS, type PieceOptions, routeGaugeStuds, toRoutes, systemOf, SYSTEM_WORD } from './design';
 import { routeLength, routePose } from '../route/route';
 import { BANK_KEYS, isRouteKey, type Own, ownName, OWN_UNSET, PART_KEYS, ROUTE_KEYS, type RouteKey } from './routeown';
 
@@ -15,7 +15,7 @@ export const designOptions = (d: Design): PieceOptions => ({ ...OPTION_DEFAULTS,
 
 /** A track's own settings: the ones a track may have (ROUTE_KEYS), set; none on a monorail beam. */
 export function ownOf(r: DRoute): Own {
-  if (!r.own || isMono(r)) return {};
+  if (!r.own || !isTrain(r)) return {};
   return Object.fromEntries(ROUTE_KEYS.filter((k) => r.own![k] !== undefined).map((k) => [k, r.own![k]])) as Own;
 }
 /** A track's own settings that differ from the design's (the rest change nothing). */
@@ -29,8 +29,8 @@ export const hasPartOwn = (d: Design) => d.routes.some((r) => !!r.own && Object.
 /** What a track has of its own that isn't used, and why (a setting only the design has; any on a monorail beam). */
 export function ignoredOwn(r: DRoute): { key: string; why: string }[] {
   if (!r.own) return [];
-  return Object.keys(r.own).filter((k) => (r.own as Record<string, unknown>)[k] !== undefined && (isMono(r) || !isRouteKey(k)))
-    .map((key) => ({ key, why: isMono(r) ? 'a monorail beam has none of these' : 'set for the whole design: parts that meet must agree' }));
+  return Object.keys(r.own).filter((k) => (r.own as Record<string, unknown>)[k] !== undefined && (!isTrain(r) || !isRouteKey(k)))
+    .map((key) => ({ key, why: !isTrain(r) ? `${isMono(r) ? 'a monorail beam' : SYSTEM_WORD[systemOf(r)]} has none of these` : 'set for the whole design: parts that meet must agree' }));
 }
 
 /**
@@ -75,7 +75,7 @@ export const TOE_STUB = 4, TOE_LEFT = 4, TOE_NEAR = 3;
  * leaving it the other way (the track runs up to the toe; the points' own tracks aren't it); undefined where none do.
  */
 export function toeEnds(d: Design): { start?: number[]; end?: number[] }[] {
-  const rts = toRoutes(d), train = d.routes.map((r, i) => !isMono(r) && r.segs.length > 0 && !!rts[i]?.segments.length);
+  const rts = toRoutes(d), train = d.routes.map((r, i) => isTrain(r) && r.segs.length > 0 && !!rts[i]?.segments.length);
   // (each end: where, and the way the track leaves it)
   const ends = rts.map((rt, i) => { if (!train[i]) return []; const e = routePose(rt, routeLength(rt)); return [[rt.start[0], rt.start[1], rt.start[2]], [e[0], e[1], e[2] + 180]] as [number, number, number][]; });
   const dAng = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
@@ -115,7 +115,7 @@ export function partsOf(d: Design): number[] {
   const n = d.routes.length, rts = toRoutes(d), parent = d.routes.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const join = (a: number, b: number) => { const x = find(a), y = find(b); if (x !== y) parent[Math.max(x, y)] = Math.min(x, y); };
-  const train = d.routes.map((r, i) => !isMono(r) && r.segs.length > 0 && !!rts[i]?.segments.length);
+  const train = d.routes.map((r, i) => isTrain(r) && r.segs.length > 0 && !!rts[i]?.segments.length);
   const half = d.routes.map((r, i) => halfBed(d, r, resolveOptions(d, i)));
   // (tracks that share sleepers are one part: sleeperedits.ts)
   for (const sh of d.expert?.shared ?? []) {
@@ -201,7 +201,7 @@ const lift = (o: PieceOptions) => (o.ballast === 'buddy' ? 6.4 : o.ballast === '
  */
 export function ballastSteps(d: Design, inForce: PieceOptions[]): string[] {
   const rts = toRoutes(d), out: string[] = [], name = (i: number) => d.routes[i].name || `route ${i + 1}`;
-  const ends = rts.map((rt, i) => { if (isMono(d.routes[i]) || !rt.segments.length) return []; const e = routePose(rt, routeLength(rt)); return [[rt.start[0], rt.start[1], rt.start[2]], [e[0], e[1], e[2] + 180]]; });
+  const ends = rts.map((rt, i) => { if (!isTrain(d.routes[i]) || !rt.segments.length) return []; const e = routePose(rt, routeLength(rt)); return [[rt.start[0], rt.start[1], rt.start[2]], [e[0], e[1], e[2] + 180]]; });
   const dAng = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
   for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
     const dz = lift(inForce[i]) - lift(inForce[j]);
@@ -225,7 +225,7 @@ export function partGroups(d: Design): PartGroups {
   if (memo?.key === key) return memo.v;
   const dop = designOptions(d), part = hasPartOwn(d) ? partsOf(d) : d.routes.map(() => 0);
   const name = (i: number) => d.routes[i].name || `route ${i + 1}`;
-  const train = (i: number) => !isMono(d.routes[i]) && d.routes[i].segs.length > 0;
+  const train = (i: number) => isTrain(d.routes[i]) && d.routes[i].segs.length > 0;
   const winner = new Map<number, number>();
   d.routes.forEach((r, i) => { if (train(i) && !winner.has(part[i]) && Object.keys(liveOwn(d, r, PART_KEYS)).length) winner.set(part[i], i); });
   const takes: (number | undefined)[] = [], inForce: PieceOptions[] = [], warnings: string[] = [];

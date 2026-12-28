@@ -9,7 +9,7 @@
 // out (degrees, from +x towards +y, so clockwise on screen). The design's:
 // mm, y up. A set's sub-part sits with the middle of its outline (its hull,
 // here the picture's box: no <hull> is written) at its position.
-import { type Design, isMono, STUD, toRoutes } from './design';
+import { type Design, STUD, toRoutes, isTrain, systemOf } from './design';
 import { routeLength, routePose, type Route } from '../route/route';
 import { gifBytes } from '../geom/gif';
 import { routeCrossings } from './handcuts';
@@ -18,11 +18,11 @@ import { routeCrossings } from './handcuts';
 export interface PieceLike { name: string; color: number; positions: Float32Array; /** a bought piece: what it is (LEGO's part number; shop: another maker's) */ lego?: { part: string; shop?: string }[] }
 
 /** Connection types in the library's parts (BlueBrick's ids). */
-export const CONNECTION_TYPE = { rail: '1', monorail: '3' } as const;
+export const CONNECTION_TYPE = { rail: '1', monorail: '3', /** (ids of this app's own: nothing in the library joins these) */ wood: '901', plastic: '902' } as const;
 /** The connection type where a route leaves a part: a monorail route's ends and joints are type 3, so they only snap to monorail. */
 export function connectionType(design: Design, routeIndex: number): string {
   const r = design.routes[routeIndex];
-  return r && isMono(r) ? CONNECTION_TYPE.monorail : CONNECTION_TYPE.rail;
+  return CONNECTION_TYPE[!r || isTrain(r) ? 'rail' : systemOf(r) as 'monorail' | 'wood' | 'plastic'];
 }
 
 export const PX_PER_STUD = 8;

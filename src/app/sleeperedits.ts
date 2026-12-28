@@ -2,7 +2,7 @@
 // the lists as a design keeps them, what's wrong with an edit, how they go with their track when it's turned end for
 // end, mirrored, split, joined or reshaped, and the sleepers a track has with its edits made (as the plan draws them
 // and the build lays them: geom/handsleepers.ts). Pure: no geometry built. Studs along the track from its start.
-import type { Design, DRoute } from './design';
+import { type Design, type DRoute, isTrain } from './design';
 import { cutLength } from './routecuts';
 import { sleeperSpots } from '../geom/crossing';
 import { laySleepers, type LaidSleeper } from '../geom/handsleepers';
@@ -213,7 +213,7 @@ export const layOf = (r: Pick<DRoute, 'segs'>, o: { sleeperGapStuds?: number; sl
 export function sleeperWarnings(d: Design, o: { ballast?: string; sleepers?: string; sleeperGapStuds?: number; sleeperWidthStuds?: number; undersideGrid?: string }): string[] {
   const out: string[] = [], plain = (o.ballast ?? 'none') !== 'none' ? 'on ballast' : o.sleepers !== 'sleepers' ? 'on a solid bed' : undefined;
   d.routes.forEach((r, i) => {
-    if (!r.sleeperEdits?.length || r.system === 'monorail') return;
+    if (!r.sleeperEdits?.length || !isTrain(r)) return;
     const name = r.name || `route ${i + 1}`;
     if (plain) { out.push(`${name}'s sleepers edited by hand aren't made: it's ${plain} (they're for track on sleepers with gaps)`); return; }
     const lay = layOf(r, o), why = sleeperProblem(r, r.sleeperEdits, lay, o.undersideGrid !== 'track');

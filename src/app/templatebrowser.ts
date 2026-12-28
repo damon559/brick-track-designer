@@ -1,7 +1,7 @@
 // The template browser: a dialog of cards (a plan picture, a name, what it is and its size), in sections, with search,
 // filters, stars and the last ones used. What each card says, its sections and its filters come from templatecatalog.ts;
 // this only shows them. Pictures are drawn when a card scrolls into view.
-import { type Design, TEMPLATES } from './design';
+import { type Design, TEMPLATES, SYSTEM_LABEL, SYSTEMS } from './design';
 import { deleteMine, importMine, KEPT_NOTE, listMine, type Mine, renameMine, type StorageLike, usedText } from './mytemplates';
 import {
   GAUGES, KIND_LABEL, RANGES, type Range, type Card, type Filters, type Gauge, type Kind, type PlanPicture, type System,
@@ -85,7 +85,7 @@ export function initTemplateBrowser(pick: (name: string) => Promise<boolean>, ad
     };
     row('Kind', kindsOf(cards).map((k) => chip('kinds', k, KIND_LABEL[k])));
     row('Gauge', GAUGES.filter((g) => cards.some((c) => c.gauge === g)).map((g) => chip('gauges', g, ({ standard: 'Standard', narrow: 'Narrow', dual: 'Dual', mixed: 'Mixed', none: '' } as Record<Gauge, string>)[g])));
-    row('Track', (['train', 'monorail'] as const).filter((s) => cards.some((c) => c.system === s)).map((s) => chip('systems', s, s === 'train' ? 'Train' : 'Monorail')));
+    row('Track', SYSTEMS.filter((s) => cards.some((c) => c.system === s)).map((s) => chip('systems', s, SYSTEM_LABEL[s])));
     row('Range', RANGES.filter((r) => r === 'Mine' || cards.some((c) => c.range === r)).map((r) => chip('ranges', r, r)));
     row('Radius', radiiOf(cards).map((r) => chip('radii', r, `R${r}`)));
   }

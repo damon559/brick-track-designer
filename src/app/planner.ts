@@ -222,9 +222,10 @@ export function reversed(r: { x: number; y: number; heading: number; segs: DSeg[
     segs: r.segs.slice().reverse().map((sg) => (sg.kind === 'straight' ? { ...sg } : { ...sg, angle: -sg.angle })) };
 }
 
-/** A short description of segments, e.g. "6 studs + R40 45° left + 3.2 studs". */
-export function describe(segs: DSeg[]): string {
-  return segs.map((sg) => sg.kind === 'straight' ? `${fmt(sg.studs)} studs` : `R${fmt(sg.radius)} ${fmt(Math.abs(sg.angle))}° ${sg.angle > 0 ? 'left' : 'right'}`).join(' + ');
+/** A short description of segments, e.g. "6 studs + R40 45° left + 3.2 studs"; mm: in mm (wooden and plastic track), "144 mm + R202 mm 45° left". */
+export function describe(segs: DSeg[], mm = false): string {
+  const len = (v: number) => (mm ? `${fmt(v * 8)} mm` : fmt(v));
+  return segs.map((sg) => sg.kind === 'straight' ? `${len(sg.studs)}${mm ? '' : ' studs'}` : `R${len(sg.radius)} ${fmt(Math.abs(sg.angle))}° ${sg.angle > 0 ? 'left' : 'right'}`).join(' + ');
 }
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
 

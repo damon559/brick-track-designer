@@ -12,6 +12,9 @@ publishes the newest commit on `main` that CI has passed, never one that failed)
 the geometry kernel is WebAssembly, and nothing is uploaded anywhere, unless you send the parts to a slicer
 (Print: EasyPrint, PrusaSlicer, OrcaSlicer or Bambu Studio, through Prusa's import).
 
+This is a fork of [aronwk-aaron/brick-track-designer](https://github.com/aronwk-aaron/brick-track-designer) that also
+makes wooden railway track (IKEA LILLABO, BRIO) and the plastic track of a battery train set: [docs/toy-track.md](docs/toy-track.md).
+
 ```
 pnpm install
 pnpm dev        # the editor, at the address it prints

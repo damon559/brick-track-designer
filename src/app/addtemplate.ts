@@ -1,7 +1,7 @@
 // A template added to the design on the plan (not replacing it): placed as a group (turned, mirrored, moved), its open ends snapping
 // onto open ends of the design, its routes, tables and everything attached to them put in with fresh names. Pure: the plan shows
 // the group following the pointer and calls this to place it.
-import { type Design, type DRoute, freeName, isMono, OPTION_DEFAULTS } from './design';
+import { type Design, type DRoute, freeName, isTrain, OPTION_DEFAULTS } from './design';
 import { follow, type Pose } from './planner';
 import { gaugeMeet, joinProblem, mirrorRoute } from './routeedits';
 import { nearestAlong, routeStuds } from './splitmerge';
@@ -71,7 +71,7 @@ function hold(tt: Design): Pt {
   return [0, 0];
 }
 /** A template route as it'd be among the design's (its own gauge where the template's differs from the design's), for the join test. */
-const asAdded = (d: Design, t: Design, r: DRoute): DRoute => (t.gaugeStuds !== d.gaugeStuds && r.gaugeStuds === undefined && !isMono(r) ? { ...r, gaugeStuds: t.gaugeStuds } : r);
+const asAdded = (d: Design, t: Design, r: DRoute): DRoute => (t.gaugeStuds !== d.gaugeStuds && r.gaugeStuds === undefined && isTrain(r) ? { ...r, gaugeStuds: t.gaugeStuds } : r);
 
 export interface Placed {
   placement: Placement;
