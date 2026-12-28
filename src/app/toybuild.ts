@@ -9,6 +9,7 @@ import { type Pose, poseToWorld, type Route, routeLength, routePose } from '../r
 import type { Piece } from './build';
 import { type DRoute, OPTION_DEFAULTS, type PieceOptions } from './design';
 import { fitAngle } from './monobuild';
+import { whereSet } from './settingsgroups';
 import { SolidCache } from './solidcache';
 
 /** The measurements of a system's track, from the piece options. */
@@ -167,7 +168,7 @@ export function buildToy(w: Wasm, bySystem: Record<ToySystem, ToyRoute[]>, opts:
     const routes = bySystem[system].filter((r) => r.route.segments.length && routeLength(r.route) > 1);
     if (!routes.length) continue;
     const spec = toySpec(system, opts), bad = toyProblem(spec), what = NAME[system];
-    if (bad) { res.warnings.push(`the ${what} track isn't built: ${bad} (${system === 'wood' ? 'Settings › Wooden track' : 'Settings › Plastic track'})`); continue; }
+    if (bad) { res.warnings.push(`the ${what} track isn't built: ${bad} (${whereSet(system === 'wood' ? 'woodWidth' : 'plasticGauge')})`); continue; }
     const half = toyHalf(spec), tight = routes.find((r) => r.route.segments.some((sg) => sg.kind === 'arc' && sg.radius < half + 5));
     if (tight) { res.warnings.push(`the ${what} track isn't built: ${tight.route.id} has a curve tighter than the track is wide (its radius must be over ${Math.ceil(half + 5)} mm)`); continue; }
     const { plans, short } = planToy(spec, routes, X, Y, o.toyMaxLen, o.cutParts !== 'no');
