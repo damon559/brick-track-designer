@@ -2,6 +2,7 @@
 // the experimental notes, the double slip's that its blades are rigid (no room for sprung plates beside the next sets'), the
 // nail-switch double slip's that its middle sets' springs are in each other's parts (assembled.shared.ts KNOWN), and
 // rigid blades on points at an angle to the baseplate grid (a sprung slider there would run over its studs).
+// (And the plastic switches' that they have no moving points.)
 // (Split over files by group: the kernel wears out after a few big builds in one worker.)
 // Each within its time (BUDGET), and built again unchanged near enough at once: a guard against a build made slower.
 // And on every part of each, studs never overlap or touch (studs-apart.shared.ts).
@@ -134,7 +135,7 @@ export function templatesBuild(groups: string[], only?: string[], together = fal
       expect(again.pieces.length).toBe(b.pieces.length);
       expect(b.pieces.length).toBeGreaterThan(0);
       // (the double slip monster crossover's three-ways keep both blades: the design's one blade a set is its double slips')
-      const extra = b.info.warnings.filter((w) => !/experimental/.test(w) && !/at an angle to the baseplate grid/.test(w) && !(/Double slip/.test(name) && /blades are rigid/.test(w)) && !(/Helix/.test(name) && /stands over other track/.test(w)) && !(/X yard/.test(name) && /lever of the points at (67, 209|32, 144|48, 144)|sprung blade's front has no lip|blades are rigid/.test(w)) && !(/Double slip (monster )?crossover/.test(name) && /sprung blade's front has no lip/.test(w)) && !(/[Pp]erpendicular/.test(name) && /sprung blade's front has no lip/.test(w)) && !(/Double slip monster crossover/.test(name) && /a three-way's points keep both blades/.test(w)));
+      const extra = b.info.warnings.filter((w) => !/experimental/.test(w) && !/at an angle to the baseplate grid/.test(w) && !(/^Plastic switch/.test(name) && /plastic switches have no moving points/.test(w)) && !(/Double slip/.test(name) && /blades are rigid/.test(w)) && !(/Helix/.test(name) && /stands over other track/.test(w)) && !(/X yard/.test(name) && /lever of the points at (67, 209|32, 144|48, 144)|sprung blade's front has no lip|blades are rigid/.test(w)) && !(/Double slip (monster )?crossover/.test(name) && /sprung blade's front has no lip/.test(w)) && !(/[Pp]erpendicular/.test(name) && /sprung blade's front has no lip/.test(w)) && !(/Double slip monster crossover/.test(name) && /a three-way's points keep both blades/.test(w)));
       // (said in full when it fails)
       expect(extra.join(' | ')).toBe('');
       // (and on every part: no two studs that touch or overlap, nor tubes, nor pins; each

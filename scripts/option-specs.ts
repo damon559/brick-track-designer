@@ -86,6 +86,8 @@ const bankedLong = [{ name: 'A', x: 0, y: 0, heading: 0, segs: [{ kind: 'straigh
 const banked = [{ name: 'A', x: 0, y: 0, heading: 0, segs: [{ kind: 'straight', studs: 48 }, { kind: 'curve', radius: 40, angle: 90, bank: 6 }, { kind: 'straight', studs: 48 }] }];
 const raised = [st(32, { monoHeight: 9 })];
 const mono = (studs: number, more = {}) => st(studs, { system: 'monorail', ...more });
+/** A short wooden or plastic straight (72 mm). */
+const toy = (system: 'wood' | 'plastic', studs = 9) => st(studs, { system });
 /** A monorail curve between two straights (R28, a quarter turn: LEGO's long curves). */
 const MONO_BEND = [{ name: 'A', x: 0, y: 0, heading: 0, system: 'monorail', segs: [{ kind: 'straight', studs: 8 }, { kind: 'curve', radius: 28, angle: 90 }, { kind: 'straight', studs: 8 }] }];
 const bought = (p: P) => (!p.lego ? '7fa3cf' : p.lego.some((l) => l.shop) ? 'b07fe0' : '55b85c');
@@ -241,4 +243,28 @@ export const SPECS: OptionSpec[] = [
   { key: 'monoSupportBaseStuds', values: [true, false], base: D([mono(16)], { monoSupportStuds: 16 }), pick: /support1/, cap: 'One support by itself', cam: { dir: '0.7,-1,0.8', dist: 1.8 } },
   { key: 'monoSupportSolid', values: [false, true], base: D([mono(16)], { monoSupportStuds: 16 }), pick: /support1/, cap: 'One support by itself', cam: { dir: '0.6,-1,0.35', dist: 1.8 } },
   { key: 'monoRampJoint', values: ['axles', 'noaxles', 'apart'], base: D(TEMPLATES['Monorail ramp (as LEGO\'s)'].routes, { monoSupportStuds: 32, printBedX: 256, printBedY: 256 }), cap: 'The support in the middle, from the side: where the ramp is cut, and how high the support reaches', cam: { dir: '1,-0.12,0.05', r: 170, at: () => [0, 256, 28] }, more: [{ cap: 'Pulled apart there, from low down', move: (p) => (/support/.test(p.name) ? [0, 0, -24] : /-1$/.test(p.name) ? [0, -14, 0] : /-3$/.test(p.name) ? [0, 14, 0] : [0, 0, 0]), cam: { dir: '1,-0.5,-0.25', r: 190, at: () => [0, 256, 14] } }] },
+  // Wooden and plastic track
+  { key: 'woodWidth', values: [40, 46], base: D([toy('wood')]), cap: 'A short straight: the board wider', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'woodHeight', values: [12, 16], base: D([toy('wood')]), cap: 'A short straight: the board thicker', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'woodGrooveW', values: [6, 8], base: D([toy('wood')]), cap: 'The grooves the wheels run in, wider', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'woodGrooveD', values: [3, 5], base: D([toy('wood')]), cap: 'The grooves the wheels run in, deeper', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'woodGrooveApart', values: [20, 16], base: D([toy('wood')]), cap: 'The grooves closer together', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'woodPegD', values: [11.5, 14], base: D([toy('wood')]), cap: 'From above: the round knob bigger', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'woodNeckW', values: [6, 4], base: D([toy('wood')]), cap: 'From above: the neck narrower', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'woodPegReach', values: [12.5, 16], base: D([toy('wood')]), cap: 'From above: the knob further out, the socket further in', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'woodSocketD', values: [15, 18], base: D([toy('wood')]), cap: 'From above: the socket (at the bottom) bigger', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'woodThroatW', values: [7.5, 10], base: D([toy('wood')]), cap: 'From above: the slot into the socket (at the bottom) wider', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'plasticGauge', values: [25.4, 20], base: D([toy('plastic')]), cap: 'The rails closer together', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'plasticRailW', values: [2.5, 4], base: D([toy('plastic')]), cap: 'The rails wider', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'plasticRailH', values: [5, 8], base: D([toy('plastic')]), cap: 'The rails higher', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'plasticTieL', values: [40, 50], base: D([toy('plastic')]), cap: 'The ties longer', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'plasticTieW', values: [8, 5], base: D([toy('plastic')]), cap: 'The ties narrower', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'plasticTieT', values: [3, 5], base: D([toy('plastic')]), cap: 'The ties and the joint thicker', cam: { dir: '0.5,-1,0.6', dist: 1.9 } },
+  { key: 'plasticTiePitch', values: [16, 24], base: D([toy('plastic')]), cap: 'The ties further apart', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'plasticFlangeway', values: [4, 7], base: D(TEMPLATES['Plastic crossing (90°)'].routes), cap: 'A crossing from above: the gaps through the rails wider', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'plasticPegD', values: [10, 13], base: D([toy('plastic')]), cap: 'From above: the peg and its socket bigger', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'plasticNeckW', values: [5, 8], base: D([toy('plastic')]), cap: 'From above: the neck wider', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'plasticPegReach', values: [9, 13], base: D([toy('plastic')]), cap: 'From above: the peg further out, the socket further in', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'plasticFit', values: [0.3, 0.8], base: D([toy('plastic')]), cap: 'From above: the socket (at the bottom) looser round the peg', cam: { dir: '0,-0.15,1', dist: 1.9 } },
+  { key: 'toyMaxLen', values: [0, 100], base: D([toy('wood', 25)]), cap: '200 mm of track: in one piece, or none longer than 100 mm', explode: 25, cam: { dir: '0.7,-1,0.8', dist: 1.9 } },
 ];
