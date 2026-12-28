@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import wasmUrl from 'manifold-3d/manifold.wasm?url';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ModelView } from './modelview';
-import { BANK_MAX, MONO_BANK_MAX, type BankRamps, type Design, type DRoute, type DSeg, OPTION_DEFAULTS, type PieceOptions, RAIL_DEFAULTS, TEMPLATES, type Trackwork, endOf, freeName, isMono, readDesign, routeGaugeStuds, setSystem, toRoutes } from './design';
+import { BANK_MAX, MONO_BANK_MAX, type BankRamps, type Design, type DRoute, type DSeg, isToy, SYSTEM_LABEL, SYSTEM_WORD, systemOf, SYSTEMS, type TrackSystem, OPTION_DEFAULTS, type PieceOptions, RAIL_DEFAULTS, TEMPLATES, type Trackwork, endOf, freeName, isMono, isTrain, readDesign, routeGaugeStuds, setSystem, toRoutes } from './design';
 import { ISSUE_R, TrackCanvas, type OverlayItem, dialogOpen, eachLever, leverSide, leverSlides, typingIn } from './canvas';
 import { describe } from './planner';
 import { BRICKTRACKS_COLOR, gradeOf, LEGO_COLOR, type LegoPart, legoParts, type Piece } from './build';
@@ -208,6 +208,14 @@ function segRow(r: DRoute, k: number, i: number): HTMLElement {
   rm.title = why ? `${why}` : r.segs.length === 1 ? `Remove this ${what} (the route is left empty)` : `Remove this ${what}`;
   rm.disabled = !!why;
   acts.append(rm); head.append(lab, acts); row.append(head);
+  // (wooden and plastic track goes by mm: kept in studs all the same)
+  if (isToy(r)) {
+    const mm = (v: number, set: (studs: number) => void, tip: string, lim: readonly [number, number, number]) => num(Math.round(v * 8 * 100) / 100, (n) => { carrying(i, () => set(n / 8)); soon(render); }, 1, tip, [lim[0] * 8, lim[1] * 8, lim[2] * 8]);
+    if (sg.kind === 'straight') row.append(field('Straight, mm', mm(sg.studs, (n) => { sg.studs = n; }, 'Length in mm. Wooden straights are 54, 108, 144 and 216.', LIMITS.straight)));
+    else row.append(field('Radius, mm', mm(sg.radius, (n) => { sg.radius = n; }, 'Radius of the track\'s middle, in mm. Wooden curves are 202 (large) and 110 (small).', radiusRange(r))),
+      field('Angle ° (+ left)', num(sg.angle, (n) => { carrying(i, () => { sg.angle = n; }); soon(render); }, 0.5, 'How far it turns, degrees: + left, - right.', LIMITS.angle)));
+    return row;
+  }
   if (sg.kind === 'straight') row.append(field('Straight, studs', num(sg.studs, (n) => { carrying(i, () => { sg.studs = n; }); soon(render); }, 1, 'Length in studs.', LIMITS.straight)));
   else row.append(field('Radius, studs', num(sg.radius, (n) => { carrying(i, () => { (sg as Extract<DSeg, { kind: 'curve' }>).radius = n; }); soon(render); }, 8, isMono(r) ? 'Radius in studs (LEGO\'s monorail curves are R22).' : 'Radius in studs (the usual curves run 24 + 8k).', radiusRange(r))),
     field('Angle ° (+ left)', num(sg.angle, (n) => { carrying(i, () => { (sg as Extract<DSeg, { kind: 'curve' }>).angle = n; }); soon(render); }, 0.5, 'How far it turns, degrees: + left, - right. A whole turn at most: add another curve to go on.', LIMITS.angle)));
@@ -582,7 +590,7 @@ function noteCutPaths() {
   const ps = design.expert?.cutPaths;
   if (!ps?.length) { pathsWere = new Map(); return; }
   const rts = toRoutes(design);
-  pathsWere = new Map(ps.map((p) => [p.id, { pts: JSON.stringify(p.pts), tracks: pathTracks(p.pts, rts).filter((i) => !isMono(design.routes[i])).map((i) => ({ r: design.routes[i], was: placedOf(design.routes[i]) })) }]));
+  pathsWere = new Map(ps.map((p) => [p.id, { pts: JSON.stringify(p.pts), tracks: pathTracks(p.pts, rts).filter((i) => isTrain(design.routes[i])).map((i) => ({ r: design.routes[i], was: placedOf(design.routes[i]) })) }]));
 }
 
 /**
@@ -1181,7 +1189,7 @@ function bedSection(box: HTMLElement, r: DRoute, i: number) {
  * one-part rule as Bed and underside's; nothing where the track has no use for them.
  */
 function moreRows(box: HTMLElement, r: DRoute, i: number, g: keyof typeof MORE_KEYS, title?: string) {
-  if (!expertTools || isMono(r) || !moreGroups(r).includes(g)) return;
+  if (!expertTools || !isTrain(r) || !moreGroups(r).includes(g)) return;
   const small = (text: string, warn = false) => { const n = document.createElement('small'); n.className = 'desc'; n.style.color = warn ? 'var(--warn)' : 'var(--muted)'; n.textContent = text; box.append(n); };
   if (title) { const h = document.createElement('div'); h.className = 'rsub'; h.textContent = title; h.style.cssText = 'font-weight:600;margin-top:8px'; box.append(h); }
   if (g === 'check') small('Where other track crosses this one, and its check rails opposite a frog.');
@@ -1367,7 +1375,7 @@ function sleepersSection(box: HTMLElement, r: DRoute, i: number) {
     const fl = field(`With ${sh.routes.slice(1).join(', ')}, studs from the start`, pair); fl.classList.add('stack'); box.append(fl);
   });
   for (const sh of all) if (sh.routes.slice(1).includes(name)) small(`${sh.routes[0]} carries its sleepers under this track, ${sh.from} to ${sh.to} studs along ${sh.routes[0]} (set on ${sh.routes[0]}'s card).`);
-  const others = design.routes.flatMap((q, j) => (j !== i && !isMono(q) && q.segs.length ? [q.name || String(j)] : []));
+  const others = design.routes.flatMap((q, j) => (j !== i && isTrain(q) && q.segs.length ? [q.name || String(j)] : []));
   const sel = document.createElement('select'); sel.append(new Option('Share its sleepers with…', ''), ...others.map((n) => new Option(n, n)));
   sel.disabled = !lay || !others.length; sel.title = !lay ? 'Only tracks on sleepers with gaps (no ballast) share sleepers' : !others.length ? 'There is no other track' : 'Pick the track beside this one: this track\'s sleepers are carried under it, along the whole of this track to start with';
   sel.addEventListener('change', () => { if (!sel.value) return; setShared(design, [...all, { routes: [name, sel.value], from: 0, to: Math.max(1, Math.floor(L)) }]); changed(true); });
@@ -1511,7 +1519,7 @@ function makeCard(r: DRoute, i: number): HTMLElement {
     box.open = (sel && !foldedCards.has(cardId(r, i))) || openCards.has(cardId(r, i));
     const sum = document.createElement('summary');
     const title = document.createElement('b'); title.textContent = r.name || `Route ${i + 1}`;
-    const what = document.createElement('span'); what.textContent = (r.locked ? 'locked · ' : '') + (r.segs.length ? describe(r.segs) : 'empty');
+    const what = document.createElement('span'); what.textContent = (r.locked ? 'locked · ' : '') + (r.segs.length ? describe(r.segs, isToy(r)) : 'empty');
     sum.append(title, what);
     sum.addEventListener('click', (e) => {
       e.preventDefault();
@@ -1560,7 +1568,7 @@ function makeCard(r: DRoute, i: number): HTMLElement {
     };
     const shape = part('Shape', `${r.segs.length} piece${r.segs.length === 1 ? '' : 's'}`);
     const hBox = document.createElement('div');
-    const place = part('Place', `${r.x}, ${r.y} · ${r.heading}°${isMono(r) ? ' · monorail' : ''}${!isMono(r) && r.gaugeStuds !== undefined && r.gaugeStuds !== design.gaugeStuds ? ` · gauge ${r.gaugeStuds}` : ''}`);
+    const place = part('Place', `${r.x}, ${r.y} · ${r.heading}°${isTrain(r) ? '' : ` · ${SYSTEM_WORD[systemOf(r)]}`}${isTrain(r) && r.gaugeStuds !== undefined && r.gaugeStuds !== design.gaugeStuds ? ` · gauge ${r.gaugeStuds}` : ''}`);
     const name = document.createElement('input'); name.value = r.name; name.type = 'text';
     // (routes are known by their names, in the trackwork and the switches: no two the same)
     name.addEventListener('change', () => {
@@ -1585,16 +1593,16 @@ function makeCard(r: DRoute, i: number): HTMLElement {
     {
       // (what runs on it: train track or the monorail beam)
       const sys = document.createElement('select');
-      sys.append(new Option('Train track', 'train'), new Option('Monorail', 'monorail'));
-      sys.value = isMono(r) ? 'monorail' : 'train';
-      sys.title = 'Train track, or LEGO monorail: the 4-stud beam with a rack down the middle.';
-      sys.addEventListener('change', () => { setSystem(r, sys.value === 'monorail' ? 'monorail' : 'train'); changed(true); renderOptions(); });
+      sys.append(...SYSTEMS.map((s) => new Option(SYSTEM_LABEL[s], s)));
+      sys.value = systemOf(r);
+      sys.title = 'LEGO train track, LEGO monorail (the 4-stud beam with a rack down the middle), grooved wooden track, or a battery train set\'s plastic track.';
+      sys.addEventListener('change', () => { setSystem(r, sys.value as TrackSystem); changed(true); renderOptions(); });
       place.append(field('Track', sys));
       // (its own gauge: the design's, unless set here; the value in force is said, with a reset)
       place.append(overrideRow({
-        label: 'Gauge, studs', cur: isMono(r) ? undefined : r.gaugeStuds, def: design.gaugeStuds, defWhere: 'Settings › Track and sleepers › Gauge for new tracks', range: LIMITS.gauge, step: 1,
+        label: 'Gauge, studs', cur: isTrain(r) ? r.gaugeStuds : undefined, def: design.gaugeStuds, defWhere: 'Settings › Track and sleepers › Gauge for new tracks', range: LIMITS.gauge, step: 1,
         help: 'Studs between this track\'s rails. Tracks of different gauges cross and run side by side in one design.',
-        locked: isMono(r) ? 'a monorail beam has no gauge' : undefined, set: (v) => { const was = routeGaugeStuds(design, r); if (v === undefined) delete r.gaugeStuds; else r.gaugeStuds = clamp(Math.round(v), LIMITS.gauge); reseatOnDual(design, design.routes.indexOf(r), was); changed(true); },
+        locked: isMono(r) ? 'a monorail beam has no gauge' : isToy(r) ? `its measurements are in ${whereSet(r.system === 'wood' ? 'woodWidth' : 'plasticGauge')}` : undefined, set: (v) => { const was = routeGaugeStuds(design, r); if (v === undefined) delete r.gaugeStuds; else r.gaugeStuds = clamp(Math.round(v), LIMITS.gauge); reseatOnDual(design, design.routes.indexOf(r), was); changed(true); },
       }));
       // (monorail: the beam's height off the baseplate, in plates; empty: the supports' height in Settings, or on the baseplate)
       const hi = document.createElement('input'); hi.type = 'number'; hi.step = '1'; hi.min = '0'; hi.max = String(LIMITS.plates[1]);
@@ -1607,11 +1615,11 @@ function makeCard(r: DRoute, i: number): HTMLElement {
       const he = document.createElement('input'); he.type = 'number'; he.step = '1'; he.min = '0'; he.max = String(LIMITS.plates[1]);
       he.value = r.monoHeightEnd === undefined ? '' : String(r.monoHeightEnd); he.placeholder = 'level';
       he.disabled = r.monoHeight === undefined;
-      he.title = r.monoHeight === undefined ? 'Locked: set its Height first' : !isMono(r) ? 'Train track: its height at its end, in plates: an even grade from its start height to this. The standard is 2.5% (a plate a 16-stud straight; a whole turn of R40 rises 15.7 plates, R104 40.8). Empty: level.' : 'Its height at its end, in plates: it ramps from its start height to this, easing in and out (level at both ends). Empty: level. It may be as steep as LEGO\'s monorail ramps (21° at the steepest): those rise 5 bricks over each 32-stud piece.';
+      he.title = r.monoHeight === undefined ? 'Locked: set its Height first' : isTrain(r) ? 'Train track: its height at its end, in plates: an even grade from its start height to this. The standard is 2.5% (a plate a 16-stud straight; a whole turn of R40 rises 15.7 plates, R104 40.8). Empty: level.' : 'Its height at its end, in plates: it ramps from its start height to this, easing in and out (level at both ends). Empty: level. It may be as steep as LEGO\'s monorail ramps (21° at the steepest): those rise 5 bricks over each 32-stud piece.';
       he.addEventListener('change', () => { const n = Math.round(Number(he.value)); if (he.value.trim() === '' || !Number.isFinite(n)) delete r.monoHeightEnd; else r.monoHeightEnd = clamp(n, LIMITS.plates); changed(); soon(render); });
       hBox.append(field(isMono(r) ? 'End height, plates (a ramp)' : 'End height, plates (a grade)', he));
       // (train track on a grade: how steep, against the standard 2.5%)
-      if (!isMono(r) && r.monoHeight !== undefined && r.monoHeightEnd !== undefined && r.monoHeightEnd !== r.monoHeight) {
+      if (isTrain(r) && r.monoHeight !== undefined && r.monoHeightEnd !== undefined && r.monoHeightEnd !== r.monoHeight) {
         const g = gradeOf(r), n5 = document.createElement('small'); n5.className = 'desc';
         n5.textContent = `Grade ${g.toFixed(2)}%${g > 4 ? ': too steep for most LEGO trains' : g > 2.5 + 1e-6 ? ': steeper than the standard 2.5%' : ''}.`;
         if (g > 2.5 + 1e-6) n5.style.color = 'var(--warn)';
@@ -1628,14 +1636,24 @@ function makeCard(r: DRoute, i: number): HTMLElement {
       shape.append(row);
     });
     // (a banked curve on it: its ramps' settings, its own or the design's)
-    if (expertTools && !isMono(r) && r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0)) for (const key of ['bankRampAt', 'bankRampStuds', 'bankClimb'] as const) shape.append(ownRow(r, i, key));
+    if (expertTools && isTrain(r) && r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0)) for (const key of ['bankRampAt', 'bankRampStuds', 'bankClimb'] as const) shape.append(ownRow(r, i, key));
     // (which sections this route has, and what each says shut: cardsections.ts)
     const id = r.name || String(i), items = canvas?.overlay?.items ?? [];
     const keys = new Set(items.filter((it) => it.kind === 'points' && !it.cand && (it.routes ?? []).slice(1).includes(id)).map((it) => it.key));
     // (the sections that are the expert tools' own: only while those are shown)
     const secs = cardSections(design, r, { branches: keys.size > 0 }), sec = (sid: SectionId) => (expertTools || !EXPERT_SECTIONS.includes(sid) ? secs.find((x) => x.id === sid) : undefined);
-    { const hs = part(sec('height')!.title, sec('height')!.summary); hs.append(...hBox.childNodes); moreRows(hs, r, i, 'raised'); }
-    if (sec('ends')) {
+    if (sec('height')) { const hs = part(sec('height')!.title, sec('height')!.summary); hs.append(...hBox.childNodes); moreRows(hs, r, i, 'raised'); }
+    if (sec('ends') && isToy(r)) {
+      const ends = part('Ends', sec('ends')!.summary);
+      for (const [prop, label, def] of [['toyStart', 'Starts in', 'socket'], ['toyEnd', 'Ends in', 'peg']] as const) {
+        const es = document.createElement('select');
+        for (const [v, t] of [['peg', 'A peg'], ['socket', 'A socket'], ['plain', 'Nothing: square']]) es.append(new Option(`${t}${v === def ? ' (default)' : ''}`, v));
+        es.value = r[prop] ?? def;
+        es.title = 'What this end joins with. Where it meets another track in the design, that one gets the match';
+        es.addEventListener('change', () => { if (es.value === def) delete r[prop]; else r[prop] = es.value as DRoute['toyStart']; changed(true); soon(render); });
+        const f = field(label, es); f.classList.add('stack'); ends.append(f);
+      }
+    } else if (sec('ends')) {
       const ends = part('Ends', sec('ends')!.summary);
       // (each end: an ordinary end connector, or a buffer stop)
       for (const [prop, label] of [['startEnd', 'Starts in'], ['endEnd', 'Ends in']] as const) {
@@ -1683,13 +1701,13 @@ function makeCard(r: DRoute, i: number): HTMLElement {
     if (sec('cuts')) { const cb = part(sec('cuts')!.title, sec('cuts')!.summary); cutsSection(cb, r, i); cb.append(ownRow(r, i, 'legoTrack')); }
     const add = document.createElement('div'); add.className = 'row';
     add.append(
-      btn('+ Straight', () => r.segs.push({ kind: 'straight', studs: 16 })),
-      btn('+ Curve L', () => r.segs.push({ kind: 'curve', radius: 40, angle: 22.5 })),
-      btn('+ Curve R', () => r.segs.push({ kind: 'curve', radius: 40, angle: -22.5 })),
+      btn('+ Straight', () => r.segs.push({ kind: 'straight', studs: isToy(r) ? 18 : 16 })),
+      btn('+ Curve L', () => r.segs.push(isToy(r) ? { kind: 'curve', radius: 25.25, angle: 45 } : { kind: 'curve', radius: 40, angle: 22.5 })),
+      btn('+ Curve R', () => r.segs.push(isToy(r) ? { kind: 'curve', radius: 25.25, angle: -45 } : { kind: 'curve', radius: 40, angle: -22.5 })),
     );
     const more = document.createElement('div'); more.className = 'row';
     more.append(
-      btn('New route from its end', () => { const e = endOf(design, i); design.routes.push({ name: freeName(design, 'R'), ...e, segs: [{ kind: 'straight', studs: 16 }], ...(isMono(r) && { system: 'monorail' as const }) }); }),
+      btn('New route from its end', () => { const e = endOf(design, i); design.routes.push({ name: freeName(design, 'R'), ...e, segs: [{ kind: 'straight', studs: 16 }], ...(!isTrain(r) && { system: r.system }) }); }),
       btn('Delete', () => {
         { const why = lockedWhy(design, [i]); if (why) { canvas.say(why); return; } }
         // (the routes after it move up one: the selection stays on the routes it was on)
@@ -1698,7 +1716,7 @@ function makeCard(r: DRoute, i: number): HTMLElement {
         canvas.selected = keep[0]; canvas.extra = new Set(keep.slice(1)); updateSelbar();
       }),
     );
-    if (!isMono(r)) {
+    if (isTrain(r)) {
       const tune = document.createElement('button');
       tune.type = 'button'; tune.className = 'finetune'; tune.setAttribute('aria-expanded', String(expertTools));
       tune.textContent = expertTools ? '▾ Fine-tuning' : '▸ Fine-tune: ballast, cuts, rails, sleepers, labels';
@@ -1707,7 +1725,8 @@ function makeCard(r: DRoute, i: number): HTMLElement {
       body.append(tune, fine);
     }
     more.lastElementChild!.className = 'danger';
-    shape.append(add, rangeNote(`A straight: 0 to 2000 studs. A curve: radius ${radiusRange(r)[0]} to ${radiusRange(r)[1]} studs, up to 360° either way (add another to go on round).`)); body.append(more);
+    const inMm = isToy(r) ? 8 : 1, unit = isToy(r) ? 'mm' : 'studs';
+    shape.append(add, rangeNote(`A straight: 0 to ${2000 * inMm} ${unit}. A curve: radius ${radiusRange(r)[0] * inMm} to ${radiusRange(r)[1] * inMm} ${unit}, up to 360° either way (add another to go on round).`)); body.append(more);
     box.append(sum, body);
     return box;
   }
@@ -2234,7 +2253,7 @@ function applyExplode() {
 explodeEl.addEventListener('input', applyExplode);
 // The 3D view's colours: what each colour of the parts shown is (only those there are).
 const COLOURS: [number, string][] = [
-  [0x6f7780, 'printed track and ballast'], [0x9aa3ad, 'printed monorail track'], [0x5a6470, 'pillars and supports under raised track'], [0x4682b4, 'points (blades), monorail frame'],
+  [0x6f7780, 'printed track and ballast'], [0x9aa3ad, 'printed monorail track'], [0xd2a86a, 'printed wooden-railway track'], [0x7a5238, 'printed plastic train set track'], [0x5a6470, 'pillars and supports under raised track'], [0x4682b4, 'points (blades), monorail frame'],
   [0xc0392b, 'points spring'], [0xe8892b, 'throw'], [0xd4af37, 'lever'], [0x8a8f99, 'throw bracket'],
   [LEGO_COLOR, 'LEGO\'s (bought, not printed)'], [BRICKTRACKS_COLOR, 'BrickTracks\' (bought, not printed)'],
 ];
@@ -2609,16 +2628,18 @@ radiusSel.append(new Option('Curves: LEGO radii', '0'));
   g1.label = 'LEGO and common radii'; g2.label = 'Every radius to R1000';
   for (const r of common) g1.append(new Option(`Curves: R${r}`, String(r)));
   for (let r = 24; r <= 1000; r += 8) if (!common.includes(r)) g2.append(new Option(`Curves: R${r}`, String(r)));
-  radiusSel.append(g1, g2);
+  const g3 = document.createElement('optgroup'); g3.label = 'Wooden track';
+  g3.append(new Option('Curves: large (202 mm)', '25.25'), new Option('Curves: small (110 mm)', '13.75'));
+  radiusSel.append(g1, g3, g2);
 }
 // (remembered: it's how you like to draw, not part of the design)
 try { const v = localStorage.getItem('btd-radius'); if (v && [...radiusSel.options].some((op) => op.value === v)) radiusSel.value = v; } catch { /* fine */ }
 radiusSel.addEventListener('change', () => { try { localStorage.setItem('btd-radius', radiusSel.value); } catch { /* fine */ } });
 // What Draw lays: train track or monorail (beside the curves picker; remembered, as the curves are)
 const systemSel = document.createElement('select');
-systemSel.id = 'system'; systemSel.title = 'What Draw lays: train track or LEGO monorail. A branch drawn off a track is the same as that track.';
-systemSel.append(new Option('Track: train', 'train'), new Option('Track: monorail', 'monorail'));
-try { const v = localStorage.getItem('btd-system'); if (v === 'monorail') systemSel.value = v; } catch { /* fine */ }
+systemSel.id = 'system'; systemSel.title = 'What Draw lays: LEGO train track or monorail, wooden track, or plastic train set track. A branch drawn off a track is the same as that track.';
+systemSel.append(new Option('Track: train', 'train'), new Option('Track: monorail', 'monorail'), new Option('Track: wooden', 'wood'), new Option('Track: plastic', 'plastic'));
+try { const v = localStorage.getItem('btd-system'); if (v && (SYSTEMS as string[]).includes(v)) systemSel.value = v; } catch { /* fine */ }
 systemSel.addEventListener('change', () => { try { localStorage.setItem('btd-system', systemSel.value); } catch { /* fine */ } });
 radiusSel.after(systemSel);
 let touchbarReady = false;
@@ -2630,7 +2651,7 @@ const canvas = new TrackCanvas($<HTMLCanvasElement>('track'), {
   live: (route) => (route === undefined ? render() : renderCard(route)), // (a handle being dragged: the route's card shows its numbers as they change)
   select: () => { foldedCards.clear(); render(); updateSelbar(); },
   radius: () => Number(radiusSel.value),
-  system: () => (systemSel.value === 'monorail' ? 'monorail' : 'train'),
+  system: () => systemSel.value as TrackSystem,
   leaveDraw: () => setMode('select'),
   throwPoints: (key) => { throwPoints(key); },
   split: (i, s) => splitRouteAt(i, s),
@@ -3290,7 +3311,7 @@ function refreshRoutes() {
   branchSig = sig; render();
 }
 function refreshOptions() {
-  if (JSON.stringify([design.options, design.gaugeStuds, switchesNow(), design.routes.map((r) => [r.segs.length, isMono(r), r.startEnd, r.endEnd, r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0), r.own])]) === optSig) return;
+  if (JSON.stringify([design.options, design.gaugeStuds, switchesNow(), design.routes.map((r) => [r.segs.length, systemOf(r), r.startEnd, r.endEnd, r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0), r.own])]) === optSig) return;
   if (midEdit($('settings'))) { drawWhenTyped.add(refreshOptions); return; }
   renderOptions();
 }
@@ -3409,7 +3430,7 @@ function drawOptions() {
   const body = $('options-body'), scroll = $('options').scrollTop;
   const o = { ...OPTION_DEFAULTS, ...design.options } as PieceOptions;
   const c: OptCtx = { o, ballast: o.ballast !== 'none', fdb: o.mechStyle !== 'tines', switches: switchesNow() };
-  optSig = JSON.stringify([design.options, design.gaugeStuds, c.switches, design.routes.map((r) => [r.segs.length, isMono(r), r.startEnd, r.endEnd, r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0), r.own])]);
+  optSig = JSON.stringify([design.options, design.gaugeStuds, c.switches, design.routes.map((r) => [r.segs.length, systemOf(r), r.startEnd, r.endEnd, r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0), r.own])]);
   body.replaceChildren();
   const setOpt = (f: OptField, v: string | number | boolean) => {
     if (f.set) f.set(v); else design.options = { ...design.options, [f.key]: v };

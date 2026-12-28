@@ -3,7 +3,7 @@
 // own settings, a joint between two tracks. Here: the typed ids, the one hit test that knows each kind's shape, what
 // each is called, where a dragged stretch may go, what the Expert tools switch shows, and what the Pick list lets a
 // click take. Pure: no canvas, nothing built. (More kinds come with the later stages: sleepers, rails, points.)
-import { type Design, type DRoute, isMono } from './design';
+import { type Design, type DRoute, isTrain } from './design';
 import type { Joint } from './connections';
 import type { CutPath } from './cutpaths';
 import { liveOwn } from './overrides';
@@ -147,7 +147,7 @@ export function hitItems(d: Design, w: [number, number], c: HitCtx): Hit[] {
   }
   if (want('stretch')) for (const i of c.stretchesOf ?? []) {
     const r = d.routes[i];
-    if (!r?.stretches?.length || r.locked || isMono(r)) continue;
+    if (!r?.stretches?.length || r.locked || !isTrain(r)) continue;
     if (Math.hypot(w[0] - r.x, w[1] - r.y) > cutLength(r) + 8) continue;
     const n = nearestAlong(r, w), L = cutLength(r);
     if (n.dist > bandHalf(d, r) + 0.25) continue;
@@ -162,7 +162,7 @@ export function hitItems(d: Design, w: [number, number], c: HitCtx): Hit[] {
   }
   if (want('sleeper')) for (const i of c.sleepersOf ?? []) {
     const r = d.routes[i], lay = c.layOf?.(i);
-    if (!r || !lay || r.locked || isMono(r)) continue;
+    if (!r || !lay || r.locked || !isTrain(r)) continue;
     if (Math.hypot(w[0] - r.x, w[1] - r.y) > cutLength(r) + 8 + 24) continue;
     const n = nearestAlong(r, w), half = bandHalf(d, r) + 0.25;
     if (n.dist > half + 24) continue;
@@ -176,7 +176,7 @@ export function hitItems(d: Design, w: [number, number], c: HitCtx): Hit[] {
   // (rail edits: a gap where its bar is drawn, on its rail; a stretch of guard rails or a check rail all along it, between the rails)
   if (want('rail')) for (const i of c.railsOf ?? []) {
     const r = d.routes[i], e = r?.railEdits;
-    if (!r || !e || r.locked || isMono(r)) continue;
+    if (!r || !e || r.locked || !isTrain(r)) continue;
     if (Math.hypot(w[0] - r.x, w[1] - r.y) > cutLength(r) + 8) continue;
     const n = nearestAlong(r, w), L = cutLength(r);
     if (n.dist > bandHalf(d, r) + 0.25) continue;
@@ -196,7 +196,7 @@ export function hitItems(d: Design, w: [number, number], c: HitCtx): Hit[] {
   // along; the selected piece's ends to drag it longer or shorter)
   if (want('run')) for (const i of c.runsOf ?? []) {
     const r = d.routes[i];
-    if (!r || r.locked || isMono(r)) continue;
+    if (!r || r.locked || !isTrain(r)) continue;
     const L = cutLength(r);
     if (Math.hypot(w[0] - r.x, w[1] - r.y) > L + 8) continue;
     const n = nearestAlong(r, w), off = c.railOff?.(i) ?? bandHalf(d, r) - 1.5;

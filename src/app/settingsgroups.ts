@@ -1,22 +1,22 @@
 // The settings panel's groups: which settings belong together (by what they are about), in a fixed order, what shows
 // in each (a feature that's off is its switch alone), which groups the design doesn't use, and what's away from its
 // default. Pure: the panel (main.ts) only draws what this says. The settings themselves are in settings.ts.
-import { type Design, hasCoupons, isMono, OPTION_DEFAULTS, type PieceOptions, setCoupons } from './design';
+import { type Design, hasCoupons, isMono, isTrain, OPTION_DEFAULTS, type PieceOptions, setCoupons } from './design';
 import type { OptCtx, OptField, OptSection } from './settings';
 
 /** What the design has, for marking the groups it doesn't use. */
-export interface Facts { tracks: boolean; train: boolean; mono: boolean; switches: boolean | undefined; banked: boolean; buffers: boolean; /** fit coupons (Test print 11) */ coupons?: boolean }
+export interface Facts { tracks: boolean; train: boolean; mono: boolean; wood?: boolean; plastic?: boolean; switches: boolean | undefined; banked: boolean; buffers: boolean; /** fit coupons (Test print 11) */ coupons?: boolean }
 export function designFacts(d: Design, switches: boolean | undefined): Facts {
   const routes = d.routes.filter((r) => r.segs.length);
   return {
-    tracks: routes.length > 0, train: routes.some((r) => !isMono(r)), mono: routes.some(isMono), switches,
-    banked: d.routes.some((r) => !isMono(r) && r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0)),
+    tracks: routes.length > 0, train: routes.some((r) => isTrain(r)), mono: routes.some(isMono), wood: routes.some((r) => r.system === 'wood'), plastic: routes.some((r) => r.system === 'plastic'), switches,
+    banked: d.routes.some((r) => isTrain(r) && r.segs.some((sg) => sg.kind === 'curve' && (sg.bank ?? 0) > 0)),
     buffers: d.routes.some((r) => r.startEnd === 'buffer' || r.endEnd === 'buffer'),
     coupons: hasCoupons(d),
   };
 }
 
-type Need = 'train' | 'mono' | 'switches' | 'banked' | 'buffers' | 'coupons';
+type Need = 'train' | 'mono' | 'wood' | 'plastic' | 'toy' | 'switches' | 'banked' | 'buffers' | 'coupons';
 /** A heading inside a group; needs: what a design must have for the settings under it to apply (as a group's). */
 export interface Sub { title: string; needs?: Need }
 export interface Group {
@@ -53,6 +53,9 @@ export const GROUPS: Group[] = [
   { id: 'mono', title: 'Monorail', needs: 'mono', subs: { monoEndStuds: 'Ends', monoBank: 'Banked curves', monoSupportStuds: 'Supports' },
     keys: ['monoEndStuds', 'monoAxleHoles', 'monoAxleLengthStuds', 'monoLegoAntistud', 'monoBank', 'monoBankRampStuds',
       'monoSupportStuds', 'monoSupportBricks', 'monoSupportPlates', 'monoSupportBaseXStuds', 'monoSupportBaseYStuds', 'monoSupportAntistud', 'monoSupportBaseStuds', 'monoSupportSolid', 'monoRampJoint'] },
+  { id: 'wood', title: 'Wooden track', needs: 'wood', subs: { woodWidth: 'Board and grooves', woodPegD: 'Joints' }, keys: ['woodWidth', 'woodHeight', 'woodGrooveW', 'woodGrooveD', 'woodGrooveApart', 'woodPegD', 'woodNeckW', 'woodPegReach', 'woodSocketD', 'woodThroatW'] },
+  { id: 'plastic', title: 'Plastic track', needs: 'plastic', subs: { plasticGauge: 'Rails and ties', plasticPegD: 'Joints' }, keys: ['plasticGauge', 'plasticRailW', 'plasticRailH', 'plasticTieL', 'plasticTieW', 'plasticTieT', 'plasticTiePitch', 'plasticFlangeway', 'plasticPegD', 'plasticNeckW', 'plasticPegReach', 'plasticFit'] },
+  { id: 'toycut', title: 'Piece length', needs: 'toy', keys: ['toyMaxLen'] },
 ];
 /** The panel's tabs: the groups in each, in order. */
 export interface Tab { id: string; title: string; icon: string; tip: string; groups: string[] }
@@ -63,24 +66,26 @@ export const TABS: Tab[] = [
   { id: 'ends', title: 'Ends', icon: 'i-end', tip: 'Track ends and buffer stops', groups: ['ends'] },
   { id: 'fits', title: 'Fits', icon: 'i-target', tip: 'How tightly it all fits LEGO and itself, and Calibrate', groups: ['fits'] },
   { id: 'mono', title: 'Monorail', icon: 'i-mono', tip: 'Monorail beams, banked curves and supports', groups: ['mono'] },
+  { id: 'toy', title: 'Wood, plastic', icon: 'i-rail', tip: 'Measurements of wooden (IKEA, BRIO) and plastic train set track', groups: ['wood', 'plastic', 'toycut'] },
   { id: 'labels', title: 'Labels', icon: 'i-text', tip: 'What is engraved under the parts', groups: ['labels'] },
 ];
 /** The settings most designs are made with: always listed. The others are under Fine-tune, unless they've been changed. */
 const BASIC = new Set(['printBedX', 'printBedY', 'studFit', 'antistudFit', 'axleFit', 'trackFitTol', 'cutParts', 'splitTrack', 'pieceLengthStuds', 'baseplate', 'baseplateX', 'baseplateY', 'joint', 'axleStuds',
   'pegOnBallast', 'axleHoles', 'bufferStyle', 'sleepers', 'gaugeStuds', 'ballast', 'ballastLeftStuds', 'ballastRightStuds', 'trackBallast', 'curveStuds', 'grip', 'bladeStyle', 'pointBlades',
-  'throwStyle', 'leverHousing', 'throwSide', 'threeWayLevers', 'bankRampAt', 'legoTrack', 'labelText', 'labelSize', 'monoLabels', 'monoEndStuds', 'monoAxleHoles', 'monoBank', 'monoSupportStuds', 'monoSupportBricks']);
+  'throwStyle', 'leverHousing', 'throwSide', 'threeWayLevers', 'bankRampAt', 'legoTrack', 'labelText', 'labelSize', 'monoLabels', 'monoEndStuds', 'monoAxleHoles', 'monoBank', 'monoSupportStuds', 'monoSupportBricks',
+  'woodWidth', 'woodHeight', 'woodGrooveW', 'woodGrooveD', 'woodGrooveApart', 'woodPegD', 'woodNeckW', 'woodPegReach', 'woodSocketD', 'woodThroatW', 'plasticGauge', 'plasticRailW', 'plasticRailH', 'plasticTieL', 'plasticTieW', 'plasticTieT', 'plasticTiePitch', 'plasticFlangeway', 'plasticPegD', 'plasticNeckW', 'plasticPegReach', 'plasticFit', 'toyMaxLen']);
 
 /** Where a setting is in the panel, as a message says it: "Settings › Fits". */
 export const whereSet = (key: string): string => `Settings › ${GROUPS.find((g) => g.keys.includes(key))!.title}`;
 
 const UNUSED: Record<Need, string> = {
-  train: 'no train track in this design', mono: 'no monorail in this design', switches: 'no switches in this design yet',
+  train: 'no train track in this design', mono: 'no monorail in this design', wood: 'no wooden track in this design', plastic: 'no plastic track in this design', toy: 'no wooden or plastic track in this design', switches: 'no switches in this design yet',
   banked: 'no curve is banked in this design', buffers: 'no route ends in a buffer stop', coupons: 'no fit coupons in this design (Templates › Test prints › Test print 11)',
 };
 /** Why the group (or the settings under a heading) doesn't apply to this design (undefined: it does, or the design is empty). */
 export function unusedWhy(g: { needs?: Need }, f: Facts): string | undefined {
   if (!g.needs || !f.tracks) return undefined;
-  const has = g.needs === 'switches' ? f.switches !== false : g.needs === 'train' ? f.train : g.needs === 'mono' ? f.mono : g.needs === 'banked' ? f.banked : g.needs === 'coupons' ? !!f.coupons : f.buffers;
+  const has = g.needs === 'switches' ? f.switches !== false : g.needs === 'train' ? f.train : g.needs === 'mono' ? f.mono : g.needs === 'wood' ? !!f.wood : g.needs === 'plastic' ? !!f.plastic : g.needs === 'toy' ? !!(f.wood || f.plastic) : g.needs === 'banked' ? f.banked : g.needs === 'coupons' ? !!f.coupons : f.buffers;
   return has ? undefined : UNUSED[g.needs];
 }
 

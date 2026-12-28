@@ -2,7 +2,7 @@
 // the ground, and from that each of the build's routes' own. By place, not by route: the build turns routes round,
 // and builds a switch's stretches apart from the track between; and the cuts are kept off the solver's routes, so
 // moving one rebuilds only the pieces either side of it, not the trackwork they'd all be keyed by.
-import { type Design, isMono, toRoutes } from './design';
+import { type Design, isTrain, toRoutes } from './design';
 import { liveCuts } from './routecuts';
 import type { HandCuts } from './sections';
 import { type Pose, type Route, routeLength, routePose, routeSOf } from '../route/route';
@@ -14,10 +14,10 @@ export interface DesignCuts { cuts: { name: string; at: [number, number] }[]; on
 
 /** The hand cuts of a design's train track (undefined: it has none, and no route cut by hand only: the build is as it always was). */
 export function designCuts(d: Design): DesignCuts | undefined {
-  if (!d.routes.some((r) => !isMono(r) && (r.cuts?.length || r.cutsLocked))) return undefined;
+  if (!d.routes.some((r) => isTrain(r) && (r.cuts?.length || r.cutsLocked))) return undefined;
   const rts = toRoutes(d), out: DesignCuts = { cuts: [], only: [] };
   d.routes.forEach((r, i) => {
-    if (isMono(r) || !r.segs.length) return;
+    if (!isTrain(r) || !r.segs.length) return;
     for (const c of liveCuts(r)) { const q = routePose(rts[i], c * 8); out.cuts.push({ name: r.name || `route ${i + 1}`, at: [q[0], q[1]] }); }
     if (r.cutsLocked) out.only.push(rts[i]);
   });
@@ -63,7 +63,7 @@ export function jointsOnAll(d: Design, joints: readonly [number, number][]): num
   const rts = toRoutes(d);
   return d.routes.map((_, i) => {
     const rt = rts[i];
-    if (!rt?.segments.length || isMono(d.routes[i])) return [];
+    if (!rt?.segments.length || !isTrain(d.routes[i])) return [];
     return joints.flatMap((q) => { const { s, off } = onRoute(rt, q); return off < 0.05 ? [Math.round((s / 8) * 1000) / 1000] : []; });
   });
 }

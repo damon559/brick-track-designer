@@ -7,7 +7,9 @@
 // Drag with the right or middle button (or Space + drag) to pan; the wheel
 // zooms.
 import { movedTable, type Table, TABLE_COLORS, tableInBox, tableMiddle, tableOutline } from './tables';
-import { type Design, type DRoute, type DSeg, dualRailOffsets, freeName, isMono, routeGaugeStuds, toRoutes, type Trackwork } from './design';
+import { type Design, type DRoute, type DSeg, dualRailOffsets, freeName, isMono, isTrain, routeGaugeStuds, isToy, systemOf, toRoutes, type TrackSystem, type Trackwork } from './design';
+import { toyHalf, type ToySystem } from '../geom/toytrack';
+import { toySpec } from './toybuild';
 import { hasPartOwn, inForce, inForceAll, resolveOptions } from './overrides';
 import { expandStretches } from './stretches';
 import { sleeperSpots } from '../geom/crossing';
@@ -107,7 +109,7 @@ export interface CanvasHost {
   /** Esc with nothing being drawn: back to Select mode. */
   leaveDraw?(): void;
   /** What new routes are: train track or monorail (Draw's Track choice). */
-  system?(): 'train' | 'monorail';
+  system?(): TrackSystem;
   /** The forms show the design as it is now, mid-drag (a handle being dragged). */
   live?(route?: number): void;
   /** The design as it was at the last finished action (a drag cancelled with Esc: nothing of it kept). */
@@ -523,7 +525,7 @@ export class TrackCanvas {
   /** How track i's sleepers are laid, and whether they go by whole studs (its underside on the baseplate's grid); undefined: it has no separate sleepers (ballast, a solid bed, monorail). */
   sleeperLay(i: number): (SleeperLay & { whole: boolean }) | undefined {
     const d = this.host.design(), r = d.routes[i];
-    if (!r || isMono(r) || !r.segs.length) return undefined;
+    if (!r || !isTrain(r) || !r.segs.length) return undefined;
     const o = hasPartOwn(d) ? inForce(d, i) : resolveOptions(d, i);
     return o.ballast === 'none' && o.sleepers === 'sleepers' ? { ...layOf(r, o), whole: o.undersideGrid !== 'track' } : undefined;
   }
@@ -671,7 +673,7 @@ export class TrackCanvas {
   /** The stud grid cut paths are drawn on: the last build's (its parts' undersides'), else the plan's whole studs. */
   private cutGrid(): Grid { const g = this.overlay?.cutting?.grid; return g ? [g[0] / MM, g[1] / MM, g[2]] : [0, 0, 0]; }
   /** The track a cut path is checked against (cutpaths.ts pathProblem): the design's train routes, and what the last build said to keep clear of. */
-  private cutTrack() { const ct = this.overlay?.cutting, d = this.host.design(); return ct ? { routes: toRoutes(d).filter((rt, i) => rt.segments.length > 0 && !isMono(d.routes[i])), railG: ct.railG, no: ct.no } : undefined; }
+  private cutTrack() { const ct = this.overlay?.cutting, d = this.host.design(); return ct ? { routes: toRoutes(d).filter((rt, i) => rt.segments.length > 0 && isTrain(d.routes[i])), railG: ct.railG, no: ct.no } : undefined; }
   private cutPaths(): CutPath[] { return this.host.design().expert?.cutPaths ?? []; }
   /** Why a path can't be made where it is (laid on the grid; not: the path it is, left out of the others it's checked against). */
   private pathWhy(pts: CutPt[], not?: string): string | undefined { return pathProblem(gridPath(this.cutGrid(), pts), this.cutPaths().filter((p) => p.id !== not).map((p) => p.pts), this.cutTrack())?.why; }
@@ -1706,7 +1708,7 @@ export class TrackCanvas {
     }
     if (this.addArmed && e.button === 0) {
       const d = this.host.design(), near = this.nearTrack(w, Math.max(3, this.reach(24))), r = near ? d.routes[near.route] : undefined;
-      if (!near || !r || isMono(r)) { this.say(this.addArmed === 'conn' ? 'Tap on a track, where the joint goes (Esc cancels)' : 'A label goes under a part: tap on a track (Esc cancels)'); return; }
+      if (!near || !r || !isTrain(r)) { this.say(this.addArmed === 'conn' ? 'Tap on a track, where the joint goes (Esc cancels)' : 'A label goes under a part: tap on a track (Esc cancels)'); return; }
       const s = Math.max(0, Math.min(cutLength(r), alongBeyond(r, w)));
       if (this.addArmed === 'conn') {
         const at = Math.round(s), why = addJoint(r, at, this.appJoints()[near.route] ?? []);
@@ -1875,7 +1877,7 @@ export class TrackCanvas {
       const heading = Number.isNaN(st.heading) ? this.freeHeading(st, w) : st.heading;
       // (a branch is what the track it leaves is; else what Draw's Track choice says)
       const sys = this.active.from !== undefined ? d.routes[this.active.from]?.system : this.host.system?.();
-      d.routes.push({ name: freeName(d, 'T'), x: st.x, y: st.y, heading, segs, ...(sys === 'monorail' && { system: sys }) });
+      d.routes.push({ name: freeName(d, 'T'), x: st.x, y: st.y, heading, segs, ...(sys && sys !== 'train' && { system: sys }) });
       this.active = { route: d.routes.length - 1, end: follow({ ...st, heading }, segs) };
     } else {
       const rs = d.routes[this.active.route].segs, last = rs[rs.length - 1];
@@ -2775,7 +2777,7 @@ export class TrackCanvas {
     // (each track's own, expert: the design's unless it has its own; a stretch with its own drawn as the track of
     // its own the build makes of it: sx, its pieces)
     const sx = expandStretches(d), dx = sx.design;
-    const all = inForceAll(dx), balOf = dx.routes.map((r, i) => (isMono(r) ? 'none' : all[i].ballast));
+    const all = inForceAll(dx), balOf = dx.routes.map((r, i) => (!isTrain(r) ? 'none' : all[i].ballast));
     if (balOf.some((b) => b !== 'none') && !this.hidden.has('ballast')) {
       // (expert: its reach past the sleepers on the left and on the right, a stud each unless set: the band that wide, off the centre line where the two differ)
       const bl = (i: number) => Math.max(0, all[i].ballastLeftStuds ?? 1), br = (i: number) => Math.max(0, all[i].ballastRightStuds ?? 1);
@@ -2796,7 +2798,7 @@ export class TrackCanvas {
         return (k: number) => !!dragging && (this.dragBadFrom >= 0 ? k >= this.dragBadFrom : k < this.dragBadTo);
       };
       for (const color of [ink.band, HOVER, 'rgba(43,111,224,0.18)', 'rgba(224,69,43,0.22)']) layer(color, (draw) => d.routes.forEach((r, i) => {
-        if (isMono(r)) return; // (the monorail's beam: drawn below)
+        if (!isTrain(r)) return; // (the monorail's beam: drawn below)
         let q: Pose = r; const bad = badOf(i);
         r.segs.forEach((sg, k) => {
           if ((bad(k) ? 'rgba(224,69,43,0.22)' : bandOf(i)) === color) draw(trace(q, [sg], 0.5), (2 * gOf(r) + 3) * this.scale);
@@ -2815,7 +2817,7 @@ export class TrackCanvas {
         const shared = (dx.expert?.shared ?? []).map((sh) => ({ host: ix(sh.routes[0]), a: sh.from * MM, b: sh.to * MM, mates: sh.routes.slice(1).map(ix).filter((k) => k >= 0) })).filter((sh) => sh.host >= 0 && sh.mates.length);
         rts.forEach((rt, i) => {
           const op = ops[i], gapS = op.sleeperGapStuds ?? 2, sw = op.sleeperWidthStuds ?? 2;
-          if (isMono(dx.routes[i]) || !rt.segments.length || op.sleepers !== 'sleepers' || op.ballast !== 'none') return;
+          if (!isTrain(dx.routes[i]) || !rt.segments.length || op.sleepers !== 'sleepers' || op.ballast !== 'none') return;
           const half = gOf(dx.routes[i]) + 1.5, rD = dx.routes[i], name = rD.name || String(i);
           const hosts = shared.filter((sh) => sh.host === i), under = shared.filter((sh) => sh.mates.includes(i));
           if (!rD.sleeperEdits?.length && !hosts.length && !under.length) {
@@ -2860,7 +2862,7 @@ export class TrackCanvas {
     // their stretches, check rails added by hand; drawn whether the tools are shown or not, as hand cuts are)
     d.routes.forEach((rr) => {
       const re = rr.railEdits;
-      if (!re || isMono(rr) || !rr.segs.length) return;
+      if (!re || !isTrain(rr) || !rr.segs.length) return;
       const L = segsStuds(rr.segs), g0 = gOf(rr), OR = '#e8892b';
       const along = (from: number, to: number, o: number) => { const a = Math.min(Math.max(0, from), L), b = Math.min(Math.max(a, to), L); if (b - a < 0.05) return; line(offsetPts(placeAlong(rr, a), cutSegs(cutSegs(rr.segs, a)[1], b - a)[0], o), OR, 2.5); };
       for (const gd of re.guards ?? []) if (!rr.guardRails && !rr.dualGauge) { const o = g0 - 2.5 / MM - (gd.gap ?? 0.8); for (const sd of gd.side === 'left' ? [-1] : gd.side === 'right' ? [1] : [-1, 1]) along(gd.from, gd.to, sd * o); }
@@ -2878,7 +2880,7 @@ export class TrackCanvas {
     {
       const si = this.selItemNow, sn = this.stretchNew, ri = si?.kind === 'stretch' ? si.route : sn?.route, rr = ri === undefined ? undefined : d.routes[ri];
       const put = sn && rr ? newStretchAt(rr, sn.s0, sn.s1) : undefined, st = si?.kind === 'stretch' ? rr?.stretches?.[si.k] : put && !('problem' in put) ? put : undefined;
-      if (rr && st && !isMono(rr)) {
+      if (rr && st && isTrain(rr)) {
         const L = segsStuds(rr.segs), from = Math.min(st.from, L), to = Math.min(st.to, L), p0 = placeAlong(rr, from), mid = cutSegs(cutSegs(rr.segs, from)[1], to - from)[0];
         line(traceRaw(p0, mid, 0.5), 'rgba(232,137,43,0.30)', (2 * gOf(rr) + 3) * this.scale);
         const half = gOf(rr) + 1.5, why = this.stretchDrag?.why ?? (put && 'why' in put ? put.why : undefined);
@@ -2905,6 +2907,20 @@ export class TrackCanvas {
       for (const o of [-monoHw, monoHw]) line(offsetPts(p, segs, o), edge, Math.max(1, railW * 0.6));
       line(trace(p, segs, 0.5), edge, Math.max(1.5, 2 * ridgeHw * this.scale));
     };
+    // wooden and plastic track: its board and grooves, or its ties and rails, as wide as its measurements say
+    const specs = { wood: toySpec('wood', d.options), plastic: toySpec('plastic', d.options) };
+    const drawToy = (system: ToySystem, p: Pose, segs: DSeg[], sel: boolean, bad = false) => {
+      const o = specs[system], edge = bad ? '#e0452b' : sel ? ink.sel : system === 'wood' ? '#9a6b33' : '#7a5238';
+      const body = bad ? 'rgba(224,69,43,0.30)' : sel ? 'rgba(43,111,224,0.28)' : system === 'wood' ? 'rgba(210,168,106,0.55)' : 'rgba(122,82,56,0.28)';
+      line(trace(p, segs, 0.5), body, (2 * toyHalf(o) / MM) * this.scale);
+      const [mid, w] = o.system === 'wood' ? [(o.grooveApart + o.grooveW) / 2, o.grooveW] : [(o.gauge + o.railW) / 2, o.railW];
+      for (const k of [-1, 1]) {
+        line(offsetPts(p, segs, (k * mid) / MM), edge, Math.max(1, (w / MM) * this.scale * (system === 'wood' ? 0.6 : 1)));
+        if (system === 'wood') line(offsetPts(p, segs, (k * toyHalf(o)) / MM), edge, 1);
+      }
+    };
+    const halfOf = (r: DRoute) => (isMono(r) ? monoHw : isToy(r) ? toyHalf(specs[r.system as ToySystem]) / MM : gOf(r));
+    d.routes.forEach((r, i) => { if (isToy(r)) drawToy(r.system as ToySystem, r, r.segs, i === this.selected || this.extra.has(i), !!(this.drag?.moved && this.drag.route === i && this.dragBad)); });
     d.routes.forEach((r, i) => { if (isMono(r)) drawMono(r, r.segs, i === this.selected || this.extra.has(i), !!(this.drag?.moved && this.drag.route === i && this.dragBad)); });
     // labels: gathered, then drawn without overlapping (the selection's first)
     const labels: { x: number; y: number; txt: string; sel: boolean }[] = [];
@@ -2913,7 +2929,7 @@ export class TrackCanvas {
       const dragging = this.drag?.moved && this.drag.route === i && this.dragBad;
       const isBad = (k: number) => !!dragging && (this.dragBadFrom >= 0 ? k >= this.dragBadFrom : k < this.dragBadTo);
       // sleeper band, rails, centre line (the monorail's beam drawn above)
-      if (!isMono(r)) {
+      if (isTrain(r)) {
         drawSegs(r, r.segs, isBad, '', sel ? ink.sel : ink.rail, gOf(r)); // (bands drawn above, as layers)
         // (dual gauge: the narrow gauge's own rails, thinner: the third rail, or two centred. Its whole length: where
         // they're left out (points, track alongside) the build says)
@@ -2927,9 +2943,10 @@ export class TrackCanvas {
         const show = sg.kind === 'curve' || this.scale > 10;
         if (show) {
           const mid = follow(q, [sg.kind === 'straight' ? { kind: 'straight', studs: sg.studs / 2 } : { ...sg, angle: sg.angle / 2 }]);
-          const off = ((isMono(r) ? monoHw : gOf(r)) + 2.2) * (sg.kind === 'curve' ? -Math.sign(sg.angle) : 1);  // outside the curve
+          const off = (halfOf(r) + 2.2) * (sg.kind === 'curve' ? -Math.sign(sg.angle) : 1);  // outside the curve
           const [sx, sy] = this.toScreen(mid.x + off * Math.cos((mid.heading * Math.PI) / 180), mid.y + off * Math.sin((mid.heading * Math.PI) / 180));
-          const txt = sg.kind === 'curve' ? `R${Math.round(sg.radius * 10) / 10} ${Math.round(Math.abs(sg.angle) * 10) / 10}°${sg.bank ? `, bank ${sg.bank}°` : ''}` : `${Math.round(sg.studs * 10) / 10}`;
+          // (wooden and plastic track: in mm, as it's sold)
+          const txt = isToy(r) ? (sg.kind === 'curve' ? `R${Math.round(sg.radius * MM)} mm ${Math.round(Math.abs(sg.angle) * 10) / 10}°` : `${Math.round(sg.studs * MM * 10) / 10} mm`) : sg.kind === 'curve' ? `R${Math.round(sg.radius * 10) / 10} ${Math.round(Math.abs(sg.angle) * 10) / 10}°${sg.bank ? `, bank ${sg.bank}°` : ''}` : `${Math.round(sg.studs * 10) / 10}`;
           labels.push({ x: sx, y: sy, txt, sel });
         }
         // (a banked curve: a fine dotted line along its high, outer side)
@@ -2943,7 +2960,7 @@ export class TrackCanvas {
         c.fillStyle = ink.rail; c.beginPath(); c.arc(sx, sy, 3, 0, 2 * Math.PI); c.fill();
       }
       for (const [which, p, k] of [['startEnd', { x: r.x, y: r.y, heading: r.heading }, 1], ['endEnd', follow(r, r.segs), -1]] as const) {
-        if (r[which] !== 'buffer' || !r.segs.length || r.system === 'monorail') continue;
+        if (r[which] !== 'buffer' || !r.segs.length || !isTrain(r)) continue;
         const h = (p.heading * Math.PI) / 180, ax = -Math.sin(h) * k, ay = Math.cos(h) * k, rx = Math.cos(h), ry = Math.sin(h);
         const at = (al: number, lat: number): [number, number] => [p.x + ax * al + rx * lat, p.y + ay * al + ry * lat];
         line([at(1, -(gOf(r) + 1.5)), at(1, gOf(r) + 1.5)], ink.rail, Math.max(3, 0.8 * this.scale));
@@ -2956,7 +2973,7 @@ export class TrackCanvas {
       const paths = this.cutPaths(), rts = paths.length ? toRoutes(d) : [], by = handTracks(d, paths.map((p) => pathTracks(p.pts, rts)));
       const bg = v('--canvas-bg', '#fbfbf8').trim(), hex = /^#([0-9a-f]{6})$/i.exec(bg) ?? /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(bg);
       const rgb = hex ? (hex.length === 2 ? [0, 2, 4].map((k) => parseInt(hex[1].slice(k, k + 2), 16)) : [1, 2, 3].map((k) => parseInt(hex[k] + hex[k], 16))) : [251, 251, 248];
-      layer(`rgba(${rgb.join(',')},0.72)`, (draw) => d.routes.forEach((r, i) => { if (by[i] || !r.segs.length) return; draw(trace(r, r.segs, 0.5), (2 * (isMono(r) ? monoHw : gOf(r)) + 5) * this.scale); }));
+      layer(`rgba(${rgb.join(',')},0.72)`, (draw) => d.routes.forEach((r, i) => { if (by[i] || !r.segs.length) return; draw(trace(r, r.segs, 0.5), (2 * halfOf(r) + 5) * this.scale); }));
       // (which tracks are faint, for the browser smoke tests)
       this.el.dataset.dimmed = d.routes.map((_, i) => (by[i] ? '' : i)).filter((x) => x !== '').join();
     } else delete this.el.dataset.dimmed;
@@ -3153,7 +3170,7 @@ export class TrackCanvas {
       for (const tb of tt.tables ?? []) { const pts = tableOutline(tb); if (pts.length < 3) continue; c.beginPath(); pts.forEach(([x, y], i) => { const [sx, sy] = this.toScreen(x, y); if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy); }); c.closePath(); c.globalAlpha = 0.3; c.fillStyle = '#4fb3e8'; c.fill(); c.globalAlpha = 1; c.strokeStyle = '#2b6fe0'; c.lineWidth = 1.5; c.stroke(); }
       // (snapped: the group green, a green ring on the end it joins, an amber dot where its own end was: the layout designer's marks)
       const on = !!pl.snapped;
-      for (const r of tt.routes) { const pts = traceRaw(r, r.segs, 0.5); line(pts, on ? 'rgba(80,255,120,0.353)' : 'rgba(43,111,224,0.28)', (2 * (r.system === 'monorail' ? 1 : (d.gaugeStuds + 1) / 2) + 3) * this.scale); line(pts, on ? 'rgb(22,163,74)' : '#2b6fe0', 1.5, [6, 4]); }
+      for (const r of tt.routes) { const pts = traceRaw(r, r.segs, 0.5); line(pts, on ? 'rgba(80,255,120,0.353)' : 'rgba(43,111,224,0.28)', (2 * (isTrain(r) ? (d.gaugeStuds + 1) / 2 : 1) + 3) * this.scale); line(pts, on ? 'rgb(22,163,74)' : '#2b6fe0', 1.5, [6, 4]); }
       if (pl.snapped) {
         const [mx, my] = this.toScreen(pl.snapped.movingAt[0], pl.snapped.movingAt[1]);
         c.beginPath(); c.arc(mx, my, 4, 0, 2 * Math.PI); c.fillStyle = 'rgb(245,158,11)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.5; c.stroke();
@@ -3488,7 +3505,7 @@ export class TrackCanvas {
     if (this.drag?.moved && this.mouse) {
       const r = d.routes[this.drag.route];
       const [mx, my] = this.toScreen(...(this.guideNow?.point ?? this.snap(this.mouse)));
-      const txt = this.dragSnap && !this.dragBad ? `${describe(r.segs)}: joins ${d.routes[this.dragSnap.route].name}` : this.dragBad ? `Can't bend the track this way (red part: ${describe(this.dragBadFrom >= 0 ? r.segs.slice(this.dragBadFrom) : r.segs.slice(0, this.dragBadTo))}${this.host.radius() < 0 ? ', tighter than R24' : ''})` : this.joinBlocked ? `${describe(r.segs)}: ${this.joinBlocked}` : describe(r.segs);
+      const txt = this.dragSnap && !this.dragBad ? `${describe(r.segs, isToy(r))}: joins ${d.routes[this.dragSnap.route].name}` : this.dragBad ? `Can't bend the track this way (red part: ${describe(this.dragBadFrom >= 0 ? r.segs.slice(this.dragBadFrom) : r.segs.slice(0, this.dragBadTo))}${this.host.radius() < 0 ? ', tighter than R24' : ''})` : this.joinBlocked ? `${describe(r.segs)}: ${this.joinBlocked}` : describe(r.segs);
       tag(mx, my, txt, this.dragBad ? '#e0452b' : ink.selInk);
       c.fillStyle = '#2b9e4a'; c.beginPath(); c.arc(mx, my, 5, 0, 2 * Math.PI); c.fill();
       showGuides();
@@ -3503,7 +3520,9 @@ export class TrackCanvas {
         if (segs) {
           // (as the track it'll be: carrying a route on, or branching off one, that route's; else Draw's Track choice)
           const src = this.active.route ?? this.active.from;
-          if ((src !== undefined ? isMono(d.routes[src]) : this.host.system?.() === 'monorail')) drawMono(st, segs, true);
+          const sys = src !== undefined ? systemOf(d.routes[src]) : this.host.system?.() ?? 'train';
+          if (sys === 'monorail') drawMono(st, segs, true);
+          else if (sys !== 'train') drawToy(sys, st, segs, true);
           else {
             line(trace(st, segs, 0.5), 'rgba(43,111,224,0.25)', (2 * g + 3) * this.scale);
             for (const o of [-g, g]) line(offsetPts(st, segs, o), '#2b6fe0', railW);
@@ -3512,7 +3531,7 @@ export class TrackCanvas {
           const sn = this.joinableEnd(this.mouse);
           // (carrying a route on: how long it is with this laid)
           const total = this.active.route !== undefined && d.routes[this.active.route] ? ` · route ${+(segsStuds(d.routes[this.active.route].segs) + segsStuds(segs)).toFixed(1)} studs` : '';
-          const txt = sn ? `${describe(segs)}: joins ${d.routes[sn.route].name}` : this.joinBlocked ? `${describe(segs)}: ${this.joinBlocked}` : describe(segs) + total;
+          const says = describe(segs, isToy({ system: sys })), txt = sn ? `${says}: joins ${d.routes[sn.route].name}` : this.joinBlocked ? `${says}: ${this.joinBlocked}` : says + total;
           tag(mx, my, txt, ink.selInk);
         } else {
           // can't get there with the allowed curves: show the curve it would

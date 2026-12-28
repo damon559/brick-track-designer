@@ -990,5 +990,212 @@
    "The support in the middle, from the side: where the ramp is cut, and how high the support reaches",
    "Pulled apart there, from low down"
   ]
+ },
+ "woodWidth": {
+  "values": [
+   "40",
+   "46"
+  ],
+  "views": [
+   "A short straight: the board wider"
+  ]
+ },
+ "woodHeight": {
+  "values": [
+   "12",
+   "16"
+  ],
+  "views": [
+   "A short straight: the board thicker"
+  ]
+ },
+ "woodGrooveW": {
+  "values": [
+   "6",
+   "8"
+  ],
+  "views": [
+   "The grooves the wheels run in, wider"
+  ]
+ },
+ "woodGrooveD": {
+  "values": [
+   "3",
+   "5"
+  ],
+  "views": [
+   "The grooves the wheels run in, deeper"
+  ]
+ },
+ "woodGrooveApart": {
+  "values": [
+   "20",
+   "16"
+  ],
+  "views": [
+   "The grooves closer together"
+  ]
+ },
+ "woodPegD": {
+  "values": [
+   "11.5",
+   "14"
+  ],
+  "views": [
+   "From above: the round knob bigger"
+  ]
+ },
+ "woodNeckW": {
+  "values": [
+   "6",
+   "4"
+  ],
+  "views": [
+   "From above: the neck narrower"
+  ]
+ },
+ "woodPegReach": {
+  "values": [
+   "12.5",
+   "16"
+  ],
+  "views": [
+   "From above: the knob further out, the socket further in"
+  ]
+ },
+ "woodSocketD": {
+  "values": [
+   "15",
+   "18"
+  ],
+  "views": [
+   "From above: the socket (at the bottom) bigger"
+  ]
+ },
+ "woodThroatW": {
+  "values": [
+   "7.5",
+   "10"
+  ],
+  "views": [
+   "From above: the slot into the socket (at the bottom) wider"
+  ]
+ },
+ "plasticGauge": {
+  "values": [
+   "25.4",
+   "20"
+  ],
+  "views": [
+   "The rails closer together"
+  ]
+ },
+ "plasticRailW": {
+  "values": [
+   "2.5",
+   "4"
+  ],
+  "views": [
+   "The rails wider"
+  ]
+ },
+ "plasticRailH": {
+  "values": [
+   "5",
+   "8"
+  ],
+  "views": [
+   "The rails higher"
+  ]
+ },
+ "plasticTieL": {
+  "values": [
+   "40",
+   "50"
+  ],
+  "views": [
+   "The ties longer"
+  ]
+ },
+ "plasticTieW": {
+  "values": [
+   "8",
+   "5"
+  ],
+  "views": [
+   "The ties narrower"
+  ]
+ },
+ "plasticTieT": {
+  "values": [
+   "3",
+   "5"
+  ],
+  "views": [
+   "The ties and the joint thicker"
+  ]
+ },
+ "plasticTiePitch": {
+  "values": [
+   "16",
+   "24"
+  ],
+  "views": [
+   "The ties further apart"
+  ]
+ },
+ "plasticFlangeway": {
+  "values": [
+   "4",
+   "7"
+  ],
+  "views": [
+   "A crossing from above: the gaps through the rails wider"
+  ]
+ },
+ "plasticPegD": {
+  "values": [
+   "10",
+   "13"
+  ],
+  "views": [
+   "From above: the peg and its socket bigger"
+  ]
+ },
+ "plasticNeckW": {
+  "values": [
+   "5",
+   "8"
+  ],
+  "views": [
+   "From above: the neck wider"
+  ]
+ },
+ "plasticPegReach": {
+  "values": [
+   "9",
+   "13"
+  ],
+  "views": [
+   "From above: the peg further out, the socket further in"
+  ]
+ },
+ "plasticFit": {
+  "values": [
+   "0.3",
+   "0.8"
+  ],
+  "views": [
+   "From above: the socket (at the bottom) looser round the peg"
+  ]
+ },
+ "toyMaxLen": {
+  "values": [
+   "0",
+   "100"
+  ],
+  "views": [
+   "200 mm of track: in one piece, or none longer than 100 mm"
+  ]
  }
 }

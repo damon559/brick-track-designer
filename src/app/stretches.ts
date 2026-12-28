@@ -2,7 +2,7 @@
 // track's start, and its own bed settings over the track's): the list kept clean, followed when the track is turned
 // end for end, split, joined or reshaped, and the design the build builds (each stretch a track of its own, the
 // track cut at the stretch's ends as Split cuts it: an ordinary track end each side). Pure: no geometry built.
-import { type Design, type DRoute, isMono } from './design';
+import { type Design, type DRoute, isTrain } from './design';
 import { BANK_KEYS, BED_KEYS, cleanOwn, type Own, PART_KEYS } from './routeown';
 import { designOptions, hasPartOwn, partGroups, TOE_LEFT, TOE_STUB, toeEnds } from './overrides';
 import { cutLength } from './routecuts';
@@ -87,7 +87,7 @@ export const joinStretches = (a: Stretch[] | undefined, b: Stretch[] | undefined
 export const followStretches = (st: Stretch[] | undefined, at: (c: number) => number): Stretch[] | undefined => cleanStretches((st ?? []).map((s) => ({ ...s, from: at(s.from), to: at(s.to) })));
 
 /** Has any train track a stretch with settings of its own? */
-export const hasStretches = (d: Design) => d.routes.some((r) => !isMono(r) && !!r.stretches?.length);
+export const hasStretches = (d: Design) => d.routes.some((r) => isTrain(r) && !!r.stretches?.length);
 
 export interface Stretched {
   /** the design the build builds: every stretch a track of its own, with its settings as that track's own */
@@ -120,13 +120,13 @@ export function expandStretches(d: Design): Stretched {
   const toes = toeEnds(d), parts = toes.some((t) => t.start || t.end) ? partGroups(d).inForce : [], dop = designOptions(d);
   /** Does a piece with these settings of its own (over the design's) differ from the points' tracks' in what a part is made with? */
   const differs = (own: Own | undefined, at: number[] | undefined) => !!at && at.some((j) => PART_KEYS.some((k) => ({ ...dop, ...own } as Record<string, unknown>)[k] !== (parts[j] as unknown as Record<string, unknown> | undefined)?.[k]));
-  if (!hasStretches(d) && !d.routes.some((r, i) => !isMono(r) && (differs(r.own, toes[i].start) || differs(r.own, toes[i].end)))) { memo = { key, v: undefined }; return same(); }
+  if (!hasStretches(d) && !d.routes.some((r, i) => isTrain(r) && (differs(r.own, toes[i].start) || differs(r.own, toes[i].end)))) { memo = { key, v: undefined }; return same(); }
   const out = structuredClone(d), of: number[] = [], stretch: boolean[] = [], toe: boolean[] = [], names = new Map<string, string>();
   // (a track with no name goes by its place in the list, which the pieces put in would change: named by it first)
   out.routes.forEach((r, i) => { if (!r.name) r.name = String(i); });
   const taken = new Set(out.routes.map((r) => r.name));
   for (let i = 0, src = 0; src < d.routes.length; src++) {
-    const r = out.routes[i], live = isMono(r) ? [] : liveStretches(r), name = r.name, L = cutLength(r), base = r.own;
+    const r = out.routes[i], live = !isTrain(r) ? [] : liveStretches(r), name = r.name, L = cutLength(r), base = r.own;
     delete r.stretches;
     // (the pieces: [from, to, the stretch's own]; cut from the far end back, so each cut is on the first piece still)
     // (null: a piece at points' toe, with none of the track's own part settings: the points')
@@ -134,8 +134,8 @@ export function expandStretches(d: Design): Stretched {
     let at = 0;
     for (const s of live) { if (s.from > at) pieces.push([at, s.from, undefined]); pieces.push([s.from, s.to, s.own]); at = s.to; }
     if (at < L - 1e-9) pieces.push([at, L, undefined]);
-    if (!isMono(r) && pieces.length === 0) pieces.push([0, L, undefined]);
-    if (!isMono(r)) for (const end of ['end', 'start'] as const) {
+    if (isTrain(r) && pieces.length === 0) pieces.push([0, L, undefined]);
+    if (isTrain(r)) for (const end of ['end', 'start'] as const) {
       const k = end === 'end' ? pieces.length - 1 : 0, p = pieces[k];
       if (!p || p[2] === null || !differs({ ...base, ...p[2] }, toes[src][end])) continue;
       // (room for the stub and a piece of its own before it: cut there. Else the piece is left as it is: one part with

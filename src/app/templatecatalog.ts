@@ -1,7 +1,7 @@
 // The template browser's facts about each template, worked out from its name and its routes (nothing is written by
 // hand but the few overrides below), and the plain logic of the browser: its sections, its search and its filters, and
 // the plan picture's lines. No page here: main's browser (templatebrowser.ts) only shows what this works out.
-import { type Design, STUD, TEMPLATES, TEMPLATE_GROUPS, TEMPLATE_SETS, isMono, routeGaugeStuds, toRoutes } from './design';
+import { type Design, STUD, TEMPLATES, TEMPLATE_GROUPS, TEMPLATE_SETS, isMono, isTrain, routeGaugeStuds, isToy, systemOf, toRoutes, type TrackSystem } from './design';
 import { type Pt, type Route, hostedEnds, railOffsetOf, railPoint, routeLength, routesBox, segLength, segStarts } from '../route/route';
 
 export type Kind =
@@ -17,7 +17,7 @@ export const KIND_LABEL: Record<Kind, string> = {
 export type Gauge = 'standard' | 'narrow' | 'dual' | 'mixed' | 'none';
 export const GAUGES: Exclude<Gauge, 'none'>[] = ['standard', 'narrow', 'dual', 'mixed'];
 export const GAUGE_LABEL: Record<Gauge, string> = { standard: 'Standard gauge', narrow: 'Narrow gauge', dual: 'Dual gauge', mixed: 'Mixed gauges', none: '' };
-export type System = 'train' | 'monorail';
+export type System = TrackSystem;
 /** Whose range of parts a template is from (its group's), if it's one of the makers' groups. */
 export type Range = 'TrixBrix' | '4DBrix' | 'BrickTracks' | 'Monorail' | 'Mine';
 export const RANGES: Range[] = ['TrixBrix', '4DBrix', 'BrickTracks', 'Monorail', 'Mine'];
@@ -67,6 +67,7 @@ function monoKindOf(name: string): Kind {
 /** A template's kind: from its name (first rule that fits), else its group. */
 export function kindOf(name: string, group: string, mono = false): Kind {
   if (/test/i.test(group)) return 'test print';
+  if (/^wooden |^plastic /i.test(name)) return /crossing/.test(name) ? 'crossing' : /switch/.test(name) ? 'switch' : /circle|oval/.test(name) ? 'layout' : /curve/.test(name) ? 'curve' : 'straight';
   if (group === 'Monorail trackwork') return monoKindOf(name);
   if (mono || /monorail/i.test(group)) return 'monorail';
   if (KIND_OVERRIDES[name]) return KIND_OVERRIDES[name];
@@ -115,7 +116,7 @@ export function withoutHand(name: string): string {
 export const radiiIn = (name: string) => [...name.matchAll(/\bR(\d+)\b(?!\.\d)/g)].map((m) => Number(m[1]));
 
 function gaugeOf(d: Design): Gauge {
-  const rs = d.routes.filter((r) => !isMono(r));
+  const rs = d.routes.filter((r) => isTrain(r));
   if (!rs.length) return 'none';
   if (rs.some((r) => r.dualGauge)) return 'dual';
   const gs = new Set(rs.map((r) => routeGaugeStuds(d, r)));
@@ -129,7 +130,7 @@ function gaugeOf(d: Design): Gauge {
 function footprint(d: Design): { length: number; width: number } {
   const rts = toRoutes(d);
   if (!rts.length) return { length: 0, width: 0 };
-  const pad = d.routes.some((r) => !isMono(r)) ? ((d.gaugeStuds + 1) * STUD) / 2 : STUD;
+  const pad = d.routes.some((r) => isTrain(r)) ? ((d.gaugeStuds + 1) * STUD) / 2 : d.routes.some(isToy) ? 20 : STUD;
   const [x0, y0, x1, y1] = routesBox(rts, pad, 2);
   const a = (x1 - x0) / STUD, b = (y1 - y0) / STUD;
   return { length: Math.round(Math.max(a, b)), width: Math.round(Math.min(a, b)) };
@@ -167,7 +168,7 @@ export function buildCatalog(templates: Record<string, Design> = TEMPLATES, grou
       const radius = radiiIn(name)[0] ?? (only !== undefined && Math.abs(only - Math.round(only)) < 0.01 ? Math.round(only) : undefined);
       out.push({
         name, group, kind, hand, ...(twin && templates[twin] && { twin }), title: withoutHand(name), ...(radius !== undefined && { radius }),
-        gauge, system: mono ? 'monorail' : 'train', ...(REFERENCE_GROUPS[group] && { range: REFERENCE_GROUPS[group] }), ...footprint(d), routes: d.routes.length, ...sectionOf(group, kind, gauge),
+        gauge, system: systemOf(d.routes[0] ?? {}) !== 'train' && !mono ? systemOf(d.routes[0]) : mono ? 'monorail' : 'train', ...(REFERENCE_GROUPS[group] && { range: REFERENCE_GROUPS[group] }), ...footprint(d), routes: d.routes.length, ...sectionOf(group, kind, gauge),
       });
     }
   }
@@ -195,7 +196,7 @@ export function describe(c: Card): string {
   const bits = [KIND_LABEL[c.kind]];
   if (c.gauge !== 'standard' && c.gauge !== 'none') bits.push(GAUGE_LABEL[c.gauge].toLowerCase());
   if (c.radius !== undefined) bits.push(`R${c.radius}`);
-  if (c.length > 0) bits.push(`${c.length} × ${c.width} studs`);
+  if (c.length > 0) bits.push(c.system === 'wood' || c.system === 'plastic' ? `${Math.round(c.length * 0.8)} × ${Math.round(c.width * 0.8)} cm` : `${c.length} × ${c.width} studs`);
   return bits.join(' · ');
 }
 
@@ -265,7 +266,7 @@ export function planPicture(d: Design): PlanPicture {
   const rts = toRoutes(d), lines: PictureLine[] = [];
   const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   rts.forEach((rt, i) => {
-    const mono = isMono(d.routes[i]);
+    const mono = !isTrain(d.routes[i]);
     const half = railOffsetOf(rt, ((d.gaugeStuds + 1) * STUD) / 2);
     const centre = sampleRoute(rt, 0);
     const rails = mono ? [] : [sampleRoute(rt, -half), sampleRoute(rt, half)];

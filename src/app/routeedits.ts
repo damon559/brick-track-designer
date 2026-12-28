@@ -1,7 +1,7 @@
 // A route turned end for end, or mirrored: its track, and with it everything on its card that's said by its ends
 // (start, end) or its sides (left, right), so it stays the track it was.
 import type { RouteEnds } from '../route/route';
-import { type BankRamps, type Design, type DRoute, dualRailOffsets, isMono, RAIL_DEFAULTS, routeGaugeStuds } from './design';
+import { type BankRamps, type Design, type DRoute, dualRailOffsets, isMono, isTrain, RAIL_DEFAULTS, routeGaugeStuds, systemOf, SYSTEM_WORD } from './design';
 import { follow, reversed } from './planner';
 import { cutLength, reverseCuts } from './routecuts';
 import { reverseCutJoints } from './connectors';
@@ -70,7 +70,7 @@ function otherSides(own: Own): Own {
  * (a bridge's guard rails, a narrow gauge's third rail) or have them stretched over the other's track.
  */
 export function joinProblem(d: Design, a: DRoute, b: DRoute, heightsToo = true): string | undefined {
-  if (isMono(a) !== isMono(b)) return 'one is monorail, the other train track';
+  if (systemOf(a) !== systemOf(b)) return `one is ${SYSTEM_WORD[systemOf(a)]}, the other ${SYSTEM_WORD[systemOf(b)]}`;
   if (routeGaugeStuds(d, a) !== routeGaugeStuds(d, b)) return 'their gauges differ';
   const same = (...ks: (keyof DRoute)[]) => ks.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
   if (!!a.guardRails !== !!b.guardRails || (a.guardRails && !same('guardRailGapStuds', 'guardRailTaperStuds', 'guardRailTaperShape', 'guardRailNoseRampStuds'))) return 'their guard rails differ';
@@ -110,7 +110,7 @@ export function narrowOf(d: Design, r: DRoute): { gaugeStuds: number; off: numbe
  * route as drawn (studs); undefined: not such a pair.
  */
 export function gaugeMeet(d: Design, a: DRoute, b: DRoute): { dual: 'a' | 'b'; off: number } | undefined {
-  if (isMono(a) || isMono(b)) return undefined;
+  if (!isTrain(a) || !isTrain(b)) return undefined;
   const na = narrowOf(d, a), nb = narrowOf(d, b);
   if (!!na === !!nb || (na ? b : a).dualGauge) return undefined;
   const dual = na ? a : b, other = na ? b : a, n = (na ?? nb)!, g = routeGaugeStuds(d, other);
@@ -142,7 +142,7 @@ export function gaugeMeetPose(d: Design, fixed: DRoute, fixedEnd: End, mine: DRo
 /** The dual-gauge route ends that route i's end meets head on, within its rails: [the dual-gauge route, its end, i's end, how far i's middle is to the right of the dual-gauge route's facing along it (studs)]. */
 function dualEndsAt(d: Design, i: number): [DRoute, End, End, number][] {
   const r = d.routes[i], out: [DRoute, End, End, number][] = [];
-  if (isMono(r) || r.dualGauge) return out;
+  if (!isTrain(r) || r.dualGauge) return out;
   d.routes.forEach((q, j) => {
     const n = j === i ? undefined : narrowOf(d, q);
     if (!n) return;

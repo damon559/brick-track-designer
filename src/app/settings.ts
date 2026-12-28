@@ -327,6 +327,33 @@ export function optionForm(d: () => Design): { form: OptSection[] } {
         { v: 'noaxles', t: 'No axle holes there', tip: 'The two ends over the support have no axle holes, so its top sits up in the beam as mid-part: LEGO\'s height.', con: 'That joint is held only by the support\'s studs and the ends\' tab and notch, no axles.' },
         { v: 'apart', t: 'Never cut over a support', tip: 'A ramp is never cut over a support: the cut moves to the nearest place clear of one, so every support is mid-part, at LEGO\'s height.', con: 'The parts are less even in length, and those joints have no support under them.' }] },
     ] },
+    { title: 'Wooden track', fields: [
+      { key: 'woodWidth', label: 'Track width, mm', step: 0.5, min: 20, max: 80, help: 'The board\'s width. BRIO-type track is 40.' },
+      { key: 'woodHeight', label: 'Track height, mm', step: 0.5, min: 6, max: 30, help: 'The board\'s thickness. BRIO-type track is 12.' },
+      { key: 'woodGrooveW', label: 'Groove width, mm', step: 0.1, min: 2, max: 12, help: 'Each of the two grooves the wheels run in. BRIO-type track is 6.' },
+      { key: 'woodGrooveD', label: 'Groove depth, mm', step: 0.1, min: 1, max: 10, help: 'BRIO-type track is 3.' },
+      { key: 'woodGrooveApart', label: 'Between the grooves, mm', step: 0.5, min: 5, max: 60, help: 'From one groove\'s inner edge to the other\'s. BRIO-type track is 20.' },
+      { key: 'woodPegD', label: 'Peg diameter, mm', step: 0.1, min: 4, max: 30, help: 'The round knob. About 11.5 on BRIO-type track; measure an IKEA one, which differs a little.' },
+      { key: 'woodNeckW', label: 'Peg neck width, mm', step: 0.1, min: 2, max: 20, help: 'The neck between the track and the knob.' },
+      { key: 'woodPegReach', label: 'Track end to peg middle, mm', step: 0.1, min: 5, max: 40, help: 'From the square end of the track to the middle of the knob, and of the socket.' },
+      { key: 'woodSocketD', label: 'Socket diameter, mm', step: 0.1, min: 5, max: 34, help: 'The round hole the knob drops into. BRIO-type ones are 15 to 17: loose, so small hands can join them.' },
+      { key: 'woodThroatW', label: 'Socket throat width, mm', step: 0.1, min: 2.5, max: 28, help: 'The slot the neck goes through: wider than the neck, narrower than the knob.' },
+    ] },
+    { title: 'Plastic track', fields: [
+      { key: 'plasticGauge', label: 'Between the rails, mm', step: 0.1, min: 8, max: 80, help: 'From one rail\'s inner face to the other\'s: 25.4 is one inch. Measure your train\'s track.' },
+      { key: 'plasticRailW', label: 'Rail width, mm', step: 0.1, min: 1, max: 10, help: 'Across the top of one rail.' },
+      { key: 'plasticRailH', label: 'Rail height, mm', step: 0.1, min: 1, max: 20, help: 'From the top of the ties to the top of the rail.' },
+      { key: 'plasticTieL', label: 'Tie length, mm', step: 0.5, min: 12, max: 120, help: 'Across the track: how wide it is overall.' },
+      { key: 'plasticTieW', label: 'Tie width, mm', step: 0.5, min: 2, max: 30, help: 'Along the track.' },
+      { key: 'plasticTieT', label: 'Tie thickness, mm', step: 0.1, min: 1, max: 10, help: 'Also how thick the joint is.' },
+      { key: 'plasticTiePitch', label: 'Tie spacing, mm', step: 0.5, min: 4, max: 60, help: 'From one tie\'s middle to the next\'s. Evened out to fit each piece.' },
+      { key: 'plasticFlangeway', label: 'Flangeway, mm', step: 0.1, min: 1, max: 20, help: 'The gap left for the wheels\' flanges through the other track\'s rails, at crossings and switches.' },
+      { key: 'plasticPegD', label: 'Peg diameter, mm', step: 0.1, min: 3, max: 40, help: 'The joint between printed pieces, between the rails.' },
+      { key: 'plasticNeckW', label: 'Peg neck width, mm', step: 0.1, min: 2, max: 30, help: 'Narrower than the peg.' },
+      { key: 'plasticPegReach', label: 'Track end to peg middle, mm', step: 0.1, min: 3, max: 40, help: 'From the end of the track to the middle of the peg, and of the socket.' },
+      { key: 'plasticFit', label: 'Joint clearance, mm', step: 0.05, min: 0.05, max: 1.5, help: 'The gap all round the peg in its socket. Bigger: looser.' },
+      { key: 'toyMaxLen', label: 'Longest piece, mm', step: 1, min: 0, max: 1000, help: 'Wooden and plastic track: no plain piece longer than this. 0: as long as the print bed takes.' },
+    ] },
   ];
   function noSupports(c: OptCtx) { return ((c.o.monoSupportStuds ?? 0) > 0 ? undefined : 'Support every is 0'); }
   return { form };

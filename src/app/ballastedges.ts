@@ -3,7 +3,7 @@
 // ballastLeftStuds / ballastRightStuds) and, at a buffer stop, its shape there (ballastEnds). An edge changed becomes
 // the track's (or the stretch's) own setting (D6: on its first change); Reset takes it back to what's over it. Pure:
 // no canvas, nothing built (the build goes by the settings, as it did).
-import { type Design, type DRoute, isMono, routeGaugeStuds } from './design';
+import { type Design, type DRoute, isTrain, routeGaugeStuds } from './design';
 import { inForceAll } from './overrides';
 import { cutLength } from './routecuts';
 import { type Own } from './routeown';
@@ -30,7 +30,7 @@ export function ballastEdges(d: Design): Edge[] {
     const src = sx.of[i], r = d.routes[src], L = cutLength(p), from = at.get(src) ?? 0;
     at.set(src, from + L);
     const o = all[i];
-    if (!r || isMono(r) || !o || o.ballast === 'none' || !p.segs.length) return;
+    if (!r || !isTrain(r) || !o || o.ballast === 'none' || !p.segs.length) return;
     let k: number | undefined;
     if (sx.stretch[i]) {
       let best = 0;
@@ -48,7 +48,7 @@ export function ballastEdges(d: Design): Edge[] {
 /** The own settings an edge is kept in: the stretch's, or the track's. */
 const ownOf = (r: DRoute, k?: number): Own | undefined => (k !== undefined ? r.stretches?.[k]?.own : r.own);
 /** Is the edge still there (its track, and its stretch)? */
-export const edgeThere = (d: Design, e: EdgeRef) => !!d.routes[e.route] && !isMono(d.routes[e.route]) && (e.k === undefined || !!d.routes[e.route].stretches?.[e.k]);
+export const edgeThere = (d: Design, e: EdgeRef) => !!d.routes[e.route] && isTrain(d.routes[e.route]) && (e.k === undefined || !!d.routes[e.route].stretches?.[e.k]);
 /** The edge's reach past the sleepers as in force now, and where that comes from. */
 export function edgeNow(d: Design, e: EdgeRef): { studs: number; from: 'stretch' | 'track' | 'design' | 'default' } {
   const r = d.routes[e.route], key = EDGE_KEY[e.side], st = e.k !== undefined ? r?.stretches?.[e.k] : undefined;
