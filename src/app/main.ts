@@ -1602,7 +1602,7 @@ function makeCard(r: DRoute, i: number): HTMLElement {
       place.append(overrideRow({
         label: 'Gauge, studs', cur: isTrain(r) ? r.gaugeStuds : undefined, def: design.gaugeStuds, defWhere: 'Settings › Track and sleepers › Gauge for new tracks', range: LIMITS.gauge, step: 1,
         help: 'Studs between this track\'s rails. Tracks of different gauges cross and run side by side in one design.',
-        locked: isMono(r) ? 'a monorail beam has no gauge' : isToy(r) ? 'its measurements are in Settings › Wood, plastic' : undefined, set: (v) => { const was = routeGaugeStuds(design, r); if (v === undefined) delete r.gaugeStuds; else r.gaugeStuds = clamp(Math.round(v), LIMITS.gauge); reseatOnDual(design, design.routes.indexOf(r), was); changed(true); },
+        locked: isMono(r) ? 'a monorail beam has no gauge' : isToy(r) ? r.system === 'wood' ? 'its measurements are in Settings › Wooden track' : 'its measurements are in Settings › Plastic track' : undefined, set: (v) => { const was = routeGaugeStuds(design, r); if (v === undefined) delete r.gaugeStuds; else r.gaugeStuds = clamp(Math.round(v), LIMITS.gauge); reseatOnDual(design, design.routes.indexOf(r), was); changed(true); },
       }));
       // (monorail: the beam's height off the baseplate, in plates; empty: the supports' height in Settings, or on the baseplate)
       const hi = document.createElement('input'); hi.type = 'number'; hi.step = '1'; hi.min = '0'; hi.max = String(LIMITS.plates[1]);

@@ -141,7 +141,7 @@ try {
   check(await ballast() === ballast0, 'Ctrl+Z works with the focus in the setting just changed');
   // the settings in groups: each header says what's changed and has its own reset; a group the design can't use says so
   await page.fill('#settings-search', '');
-  check(await page.locator('#tabs button').count() === 8, `the panel has its tabs: the tracks and seven of settings (${await page.locator('#tabs button').count()})`);
+  check(await page.locator('#tabs button').count() === 9, `the panel has its tabs: the tracks and eight of settings (${await page.locator('#tabs button').count()})`);
   const group = (id: string) => page.locator(`#options section[data-group="${id}"]`);
   await page.click('#tab-mono');
   check(/not used in this design/.test(await group('mono').locator('h3').innerText()), 'a design with no monorail marks Monorail "not used in this design"');

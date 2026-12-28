@@ -3,7 +3,7 @@
 Besides LEGO track, a track can be **Wooden (IKEA, BRIO)** or **Plastic train set**: choose it beside the curves in
 Draw, or on a track's card (Place › Track). Templates has a group for each. Lengths and radii are in mm.
 
-- Both are printed flat, with no supports, and cut to the print bed (or to Settings › Wood, plastic › Longest piece).
+- Both are printed flat, with no supports, and cut to the print bed (or to Settings › Piece length › Longest piece).
 - Each piece has a socket at its start and a peg at its end. Where two tracks meet, one gets each. A track's card
   (Ends) changes either, or leaves it square.
 - Where tracks share ground (a switch, a crossing) they are one part. It isn't cut, so it has to fit the bed.
@@ -14,7 +14,7 @@ Draw, or on a track's card (Place › Track). Templates has a group for each. Le
 
 ## Measure your own track first
 
-Every measurement is a setting (Settings › Wood, plastic). Print one short straight and try it before a whole layout.
+Every measurement is a setting (the settings panel's Wood, plastic tab). Print one short straight and try it before a whole layout.
 
 **Wooden.** The defaults are the usual BRIO-type sizes from hobbyists' measurements, not IKEA's own figures (it
 publishes none): 40 x 12 mm, two grooves 6 wide, 3 deep and 20 apart; an 11.5 mm peg in a 15 mm socket. The neck (6) and
